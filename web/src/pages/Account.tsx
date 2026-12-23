@@ -1,7 +1,8 @@
 import type { AccountProfile } from '../../../shared/types.ts'
 import { useData } from '../api.ts'
 import { BASIS, FAMILY, FAMILY_NAME, fmtFull, KIND, VERDICT, type Family } from '../labels.ts'
-import { Badge, Icon } from '../icons.tsx'
+import { Face } from '../Cast.tsx'
+import { Icon } from '../icons.tsx'
 import { Link } from '../router.tsx'
 import { Loading, On, Pattern, Problem, Quote, Status } from '../ui.tsx'
 import { Review } from '../Review.tsx'
@@ -12,7 +13,7 @@ export function AccountPage({ id }: { id: number }) {
   const kept = p.findings.filter(f => f.verification !== 'rejected')
   return (
     <>
-      <header className="page-head"><div className="who-head"><Badge p={p.account.platform} size={72} /><div><h1>{p.account.handle}</h1><p><On p={p.account.platform} /><Link to={`/cases/${p.account.caseId}`}>{p.caseTitle}</Link>{p.account.displayName && <span>Shown as “{p.account.displayName}”</span>}</p></div></div>
+      <header className="page-head"><div className="who-head"><Face a={p.account} size={76} /><div><h1>{p.account.handle}</h1><p><On p={p.account.platform} /><Link to={`/cases/${p.account.caseId}`}>{p.caseTitle}</Link>{p.account.displayName && <span>Shown as “{p.account.displayName}”</span>}</p></div></div>
         {p.conversations.map(c => <Link key={c.id} to={`/conversations/${c.id}`} className="btn">Open chat <Status s={c.status} /></Link>)}</header>
       <p className="caution">These are leads about an account. They do not prove who runs it.</p>
       <div className="two-col">

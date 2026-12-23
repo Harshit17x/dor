@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ConversationStatus, FraudSuggestion, Message, Platform } from '../../shared/types.ts'
 import { CATEGORY, PLATFORM, STATUS } from './labels.ts'
-import { Icon } from './icons.tsx'
-import { ease, still } from './motion.ts'
+import { Logo } from './Logo.tsx'
 
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><h2>{title}</h2>{children}</div>
 export const Loading = () => <div className="loading" role="status"><i /><i /><i /><span className="sr">Loading</span></div>
 export const Problem = ({ text }: { text: string }) => <p className="problem" role="alert">{text}</p>
 export const Status = ({ s }: { s: ConversationStatus }) => <span className={`status ${s}`}><i />{STATUS[s]}</span>
-export const On = ({ p }: { p: Platform }) => <span className="on"><Icon name={p} size={15} />{PLATFORM[p]}</span>
+export const On = ({ p }: { p: Platform }) => <span className="on"><Logo p={p} size={20} />{PLATFORM[p]}</span>
 export const TestTag = () => <span className="test-tag">Test data</span>
 
 /** Original words with the found part marked. */
@@ -44,7 +43,7 @@ export function Pattern({ list, messages, onPick }: { list: FraudSuggestion[]; m
       <ul>{list.map(s => (
         <li key={s.category}>
           <div className="pattern-row"><span>{CATEGORY[s.category]}</span><span>{s.signals.length}</span></div>
-          <div className="bar"><i style={{ width: `${s.share * 100}%` }} className={s === main ? 'main' : ''} /></div>
+          <div className="meter"><i style={{ width: `${s.share * 100}%` }} className={s === main ? 'main' : ''} /></div>
           {[...new Map(s.signals.map(x => [x.label, x])).values()].map(x => {
             const m = messages?.find(k => k.id === x.messageId)
             return <button key={x.id} className="reason" disabled={!onPick} onClick={() => onPick?.(x.messageId)}>{x.label}{m && <em>“{m.text.slice(x.start, x.end)}”</em>}</button>
@@ -55,16 +54,6 @@ export function Pattern({ list, messages, onPick }: { list: FraudSuggestion[]; m
   )
 }
 
-/** Counts up to a number the first time it appears. */
-export function Count({ to }: { to: number }) {
-  const [n, set] = useState(still() ? to : 0)
-  const from = useRef(n)
-  useEffect(() => {
-    if (still()) return set(to)
-    let id = 0; const a = from.current, t0 = performance.now()
-    const step = (t: number) => { const v = Math.round(a + (to - a) * ease((t - t0) / 900)); from.current = v; set(v); if (v !== to) id = requestAnimationFrame(step) }
-    id = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(id)
-  }, [to])
-  return <span aria-label={String(to)}>{n}</span>
+export function Switch({ on, label, note, disabled, onChange }: { on: boolean; label: string; note: string; disabled?: boolean; onChange: () => void }) {
+  return <button className="item" role="switch" aria-checked={on} disabled={disabled} onClick={onChange}><span><b>{label}</b><small>{note}</small></span><i className={`switch ${on ? 'on' : ''}`} /></button>
 }

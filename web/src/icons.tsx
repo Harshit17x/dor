@@ -5,6 +5,7 @@ const P: Record<string, string> = {
   matches: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700L12 17',
   connections: 'M9 4v4M15 4v4M7 8h10v3a5 5 0 0 1-10 0zM12 16v4',
   record: 'M9 6h11M9 12h11M9 18h11M4.500 6v.01M4.500 12v.01M4.500 18v.01',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', menu: 'M4 7h16M4 12h16M4 17h10', send: 'M12 19V5M6 11l6-6 6 6', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20c.5-4 3.500-5.500 7.500-5.500s7 1.500 7.500 5.500',
   // fraud types
   investment: 'M4 17l5-5 4 3 7-8M15 7h5v5', employment: 'M4 8.500h16V19H4zM9 8.500V5.500h6v3M4 13h16', task: 'M12 4l2.400 5 5.600.7-4.100 3.800 1.100 5.500-5-2.800L7 19l1.100-5.500L4 9.700 9.600 9z', ecommerce: 'M5 8h14l-1 12H6zM9 10.500V7a3 3 0 0 1 6 0v3.500', customer_care: 'M5 14v-2a7 7 0 0 1 14 0v2M5 13h2.500v5H5zM16.500 13H19v5h-2.500zM19 18c0 2-2 2.500-5 2.500', loan: 'M4 7h16v10H4zM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM7 12v.01M17 12v.01', other: 'M12 4.500 21 19.500H3zM12 10v4.500M12 17v.01',
   // details
@@ -23,5 +24,3 @@ const P: Record<string, string> = {
 export const Icon = ({ name, size = 18 }: { name: keyof typeof P | Platform; size?: number }) => (
   <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={P[name]} /></svg>
 )
-/** An account is shown by its platform, never by a face. */
-export const Badge = ({ p, size = 40 }: { p: Platform; size?: number }) => <span className="badge" style={{ width: size, height: size }}><Icon name={p} size={Math.round(size * .52)} /></span>

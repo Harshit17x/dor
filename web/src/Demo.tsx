@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Face } from './Cast.tsx'
 import { Icon } from './icons.tsx'
 import { still } from './motion.ts'
 
@@ -49,7 +50,7 @@ export function Demo() {
   return (
     <figure className="demo-wrap">
       <div className={`demo ${linked ? 'linked' : ''}`} ref={box} role="img" aria-label="Example: a scammer asks for a deposit. The AI asks where to send it. The amount, UPI ID and phone number are saved, and the same UPI ID is found on a second account.">
-        <div className="demo-chat"><header><span className="badge"><Icon name="telegram" size={19} /></span><div><b>@fastgain_desk</b><small>Suspect on Telegram</small></div></header>
+        <div className="demo-chat"><header><Face a={{ handle: '@fastgain_desk', platform: 'telegram' }} size={42} /><div><b>@fastgain_desk</b><small>Suspect on Telegram</small></div></header>
           {SAY.map((m, i) => {
             const [a, z] = m.find ? m.text.split(m.find[1]) : [m.text, '']
             return <p key={i} className={`${m.who} ${i < shown ? 'in' : typing === i ? 'in typing' : ''}`}><span>{a}{m.find && <mark data-from={m.find[0]} className={SLOTS.find(s => s.k === m.find![0])!.tone}>{m.find[1]}</mark>}{z}</span><i /><i /><i /></p>

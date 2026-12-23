@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react'
 import type { Case, CaseSummary, ConversationSummary, FraudCategory, Platform } from '../../../shared/types.ts'
 import { api, useData } from '../api.ts'
 import { ago, CATEGORY, fmtDay, PLATFORM, plural } from '../labels.ts'
-import { Badge, Icon } from '../icons.tsx'
+import { Face } from '../Cast.tsx'
+import { Icon } from '../icons.tsx'
+import { Logo } from '../Logo.tsx'
 import { go, Link } from '../router.tsx'
 import { Empty, Loading, On, Problem, Status, TestTag, useAction } from '../ui.tsx'
 
@@ -11,14 +13,14 @@ export function Cases() {
   if (!data) return error ? <Problem text={error} /> : <Loading />
   return (
     <>
-      <header className="page-head"><div><h1>Cases</h1><p>One case for each complaint. A case holds the suspect accounts and the limits you set.</p></div></header>
+      <header className="page-head"><div><h1>Cases</h1><p>One case for each complaint. A case holds the suspect accounts and the limits you set.</p></div><Link to="/cases/new" className="btn primary">New case</Link></header>
       {!data.length && <Empty title="No cases yet"><p>Create one to add a suspect account.</p></Empty>}
       <ul className="case-grid">{data.map(c => (
         <li key={c.id}><Link to={`/cases/${c.id}`} className="case-card">
           <i className={`tile big ${c.category}`}><Icon name={c.category} size={30} /></i>
           <h2>{c.title}</h2><p className="quiet">{CATEGORY[c.category]}, opened {fmtDay(c.createdAt)}</p>
           <p className="case-nums"><span><b>{c.conversations}</b> {c.conversations === 1 ? 'chat' : 'chats'}</span><span><b>{c.findings}</b> details</span>{c.pendingMatches > 0 && <span className="todo">{plural(c.pendingMatches, 'link')} to review</span>}</p>
-          <p className="case-foot"><span>{c.ref}{c.isTest && <TestTag />}</span><span className="stackd">{c.platforms.map(p => <span key={p} title={PLATFORM[p]}><Badge p={p} size={30} /><span className="sr">{PLATFORM[p]}</span></span>)}</span></p>
+          <p className="case-foot"><span>{c.ref}{c.isTest && <TestTag />}</span><span className="stackd">{c.platforms.map(p => <span key={p} title={PLATFORM[p]}><Logo p={p} size={28} /><span className="sr">{PLATFORM[p]}</span></span>)}</span></p>
         </Link></li>))}</ul>
     </>
   )
@@ -33,7 +35,7 @@ export function CasePage({ id }: { id: number }) {
       <header className="page-head"><div className="who-head"><i className="tile big"><Icon name={c.category} size={34} /></i><div><h1>{c.title}</h1><p>{CATEGORY[c.category]}, opened {fmtDay(c.createdAt)}. Reference {c.ref}{c.isTest && ' (test data)'}</p></div></div></header>
       <div className="two-col">
         <section className="block"><h2>Suspect accounts</h2>
-          <ul className="people">{data.conversations.map(v => <li key={v.id}><Badge p={v.account.platform} /><span><Link to={`/conversations/${v.id}`}><b>{v.account.handle}</b></Link><small><On p={v.account.platform} />{plural(v.messageCount, 'message')}, {plural(v.findingCount, 'detail')}{v.lastMessage && `, ${ago(v.lastMessage.at)}`}</small></span><Status s={v.status} /><Link to={`/accounts/${v.accountId}`} className="btn small ghost">Profile</Link></li>)}</ul></section>
+          <ul className="people">{data.conversations.map(v => <li key={v.id}><Face a={v.account} /><span><Link to={`/conversations/${v.id}`}><b>{v.account.handle}</b></Link><small><On p={v.account.platform} />{plural(v.messageCount, 'message')}, {plural(v.findingCount, 'detail')}{v.lastMessage && `, ${ago(v.lastMessage.at)}`}</small></span><Status s={v.status} /><Link to={`/accounts/${v.accountId}`} className="btn small ghost">Profile</Link></li>)}</ul></section>
         <aside className="block"><h2>Background</h2><p>{c.background || 'No background was given.'}</p>{c.priorRefs && <><h3>Earlier references</h3><p>{c.priorRefs}</p></>}</aside>
       </div>
     </>

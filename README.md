@@ -37,7 +37,7 @@ In a second terminal:
 npm run dev:web
 ```
 
-Open http://localhost:5173 for the first page, then **Open the dashboard**. Running `npm run seed` again starts fresh and keeps the old records in `data/`.
+Open http://localhost:5173 for the main page, then **Open Dor**. Running `npm run seed` again starts fresh and keeps the old records in `data/`.
 
 For a single production server on http://localhost:8787: `npm run build`, then `npm start`.
 

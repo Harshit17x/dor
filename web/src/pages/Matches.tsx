@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Match, Verification } from '../../../shared/types.ts'
 import { useData } from '../api.ts'
 import { Review } from '../Review.tsx'
+import { bring } from '../motion.ts'
 import { usePath } from '../router.tsx'
 import { Empty, Loading, Problem } from '../ui.tsx'
 
@@ -11,7 +12,7 @@ export function Matches() {
   const wanted = Number(new URLSearchParams(usePath().split('?')[1]).get('m')) || null
   const [tab, setTab] = useState<Verification | null>(null)
   const ready = !!data
-  useEffect(() => { if (ready && wanted) document.getElementById(`match${wanted}`)?.scrollIntoView({ block: 'center' }) }, [ready, wanted])
+  useEffect(() => { if (ready && wanted) bring(document.getElementById(`match${wanted}`)) }, [ready, wanted])
   if (!data) return error ? <Problem text={error} /> : <Loading />
   const view = tab ?? data.find(m => m.id === wanted)?.status ?? 'pending'
   const list = data.filter(m => m.status === view)
