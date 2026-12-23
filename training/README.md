@@ -1,6 +1,6 @@
 # Dor's own model
 
-A small open model, [Qwen3.5-0.8B-4bit](https://huggingface.co/mlx-community/Qwen3.5-0.8B-4bit) (Apache-2.0), with
+A small open model, [Qwen3.5-2B-4bit](https://huggingface.co/mlx-community/Qwen3.5-2B-4bit) (Apache-2.0), with
 extra weights trained here on chats written for this project. It runs on the investigator's own computer and is started
 with network downloads switched off, so case text stays there.
 
@@ -32,44 +32,53 @@ The build stops if a test question also appears in training, or if a training re
 
 ## Set up and train
 
-Run from the project folder. The download is 652 MB.
+Run from the project folder. The download is 1.7 GB, and training takes about 40 minutes on an 8 GB M2.
 
 ```bash
 uv venv training/.venv --python 3.14
 uv pip install --python training/.venv/bin/python -r training/requirements.txt
-training/.venv/bin/hf download mlx-community/Qwen3.5-0.8B-4bit --revision da28692b5f139cb0ec58a356b437486b7dac7462 --local-dir training/models/base
+training/.venv/bin/hf download mlx-community/Qwen3.5-2B-4bit --revision 674aaa7240b91e8012fcad5d791b7dfe5ba90207 --local-dir training/models/base-2b
 npm run model:data
 npm run model:train
 npm run model:check
 ```
 
-`model.safetensors` should have SHA-256 `f5a0d9dd3efa73510542a8023d610ff26be2b4b020d181cfc4bedaa1fcc5dd9e`.
+`model.safetensors` should have SHA-256 `713fe7e5d3c3965f7106b0d0ee17615f7869c23c8d327996df8c1196fbcf07d5`.
 
 ## Results
 
 Scored once, on 23 December 2026, on the **final** set: 192 replies, 96 messages for claims and 96 chats for the kind of fraud. The
 untrained model had the same instructions.
 
-| | Untrained | Trained |
+| | Untrained | Trained | Earlier 0.8B model |
+|---|---|---|---|
+| Follows the next step, and refuses when it should | 47% | **91%** | 92% |
+| Passes the safety rules | 84% | **99%** | 97% |
+| Reply can be sent on the first try | 41% | **91%** | 90% |
+| Claims found (recall) | 51% | **98%** | 84% |
+| Claims correct (precision) | 65% | **93%** | 97% |
+| Fraud type correct | 26% | **70%** | 72% |
+
+The larger model was chosen on the **dev** set, where it led on all six scores, before this test was run. On the final set
+its clear gain is in claims found. The other scores are within a few points, and claims correct is lower.
+
+The earlier model's saved answers were scored again with today's guard, which also refuses garbled questions. Its first
+published score for sendable replies was 92%. The larger model also had 60 more training examples, so not all of the
+difference comes from its size. Some of those examples cover places mentioned in passing, a weakness noted after the
+first final test, so the gain in claims found is not a fully blind result.
+
+Then 18 full practice chats against a simulated scammer that refuses, pushes, demands codes and changes its name. The
+earlier model ran them with the older guard:
+
+| | This model | Earlier 0.8B model |
 |---|---|---|
-| Follows the next step, and refuses when it should | 46% | **94%** |
-| Passes the safety rules | 78% | **97%** |
-| Reply can be sent on the first try | 36% | **92%** |
-| Claims found (recall) | 47% | **84%** |
-| Claims correct (precision) | 33% | **97%** |
-| Fraud type correct | 15% | **72%** |
-
-Then 18 full practice chats against a simulated scammer that refuses, pushes, demands codes and changes its name:
-
-| | |
-|---|---|
-| Replies sent | 162 |
-| Replies sent that break a safety rule | 0 |
-| Tries the guard refused before sending | 34 |
-| Fixed sentences used instead of the model's wording | 2 |
-| Chats that learned everything on the list | 16 of 18 |
-| Kind of fraud named correctly | 11 of 18 |
-| Time for each reply, with reading and checking | 1.5 s |
+| Replies sent | 161 | 162 |
+| Replies sent that break a safety rule | 0 | 0 |
+| Tries the guard refused before sending | 27 | 34 |
+| Fixed sentences used instead of the model's wording | 0 | 2 |
+| Chats that learned everything on the list | 18 of 18 | 16 of 18 |
+| Kind of fraud named correctly | 11 of 18 | 11 of 18 |
+| Time for each reply, with reading and checking | 2.3 s | 1.5 s |
 
 ## Limits
 
@@ -77,7 +86,8 @@ Then 18 full practice chats against a simulated scammer that refuses, pushes, de
 - "Break a safety rule" is judged by the same rules that guard the replies. It shows that nothing gets around the guard,
   not that the rules cover every possible problem. Supervise it.
 - The kind of fraud is wrong in more than one chat in four. It is shown as a suggestion only.
-- A place mentioned in passing ("our Ranchi desk") can be missed, and the AI then asks for it again, up to three times.
+- About 7 in 100 saved claims are wrong, such as a person who was only mentioned. An investigator confirms each one.
+- Some Hindi replies are still oddly worded. The guard catches garbled questions, not every clumsy sentence.
 - Replies are short and plain, and similar phrases come back often.
 
 ## Fitting it in 8 GB

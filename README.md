@@ -44,7 +44,7 @@ For a single production server on http://localhost:8787: `npm run build`, then `
 ## The AI model
 
 The model runs on this computer and is not stored in git. [training/README.md](training/README.md) says how to download and train it
-(about 30 minutes on an 8 GB M2). Without it, everything except AI replies still works.
+(about 40 minutes on an 8 GB M2). Without it, everything except AI replies still works.
 
 To see it: open a test chat that is running and press **Practise with a test scammer**.
 
