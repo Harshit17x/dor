@@ -1,11 +1,11 @@
 import { Guard } from '../Guard.tsx'
 import { Mark, Mask } from '../Cast.tsx'
+import { Dawn } from '../Dawn.tsx'
 import { Demo } from '../Demo.tsx'
 import { Icon } from '../icons.tsx'
 import { Logo } from '../Logo.tsx'
 import { Orbit } from '../Orbit.tsx'
 import { Link } from '../router.tsx'
-import { Sky } from '../Sky.tsx'
 import { ThemeToggle } from '../theme.tsx'
 
 const COLLECTS = [['phone', 'contact', 'Phone number', 'Jis number par call ya WhatsApp karne ko bolte hain.'], ['upi', 'money', 'UPI ID', 'Paisa kahan mangwate hain.'], ['bank', 'money', 'Bank account', 'Account number aur IFSC code.'], ['url', 'identity', 'Website', 'Shop, trading app aur group ke link.'], ['name', 'identity', 'Naam', 'Apna naam kya batate hain, chahe baad mein badal dein.'], ['location', 'identity', 'Jagah', 'Jo shehar aur pata wo batate hain.']] as const
@@ -24,14 +24,14 @@ export function Landing() {
           <div className="acts-row"><Link to="/dashboard" className="btn primary big">Dor kholein</Link><a href="#how" className="btn big soft">Kaise kaam karta hai</a></div>
         </Orbit></section>
 
-        <section className="stage" aria-label="Dor app"><Sky />
+        <section className="stage" aria-label="Dor app"><Dawn />
           <div className="window"><div className="titlebar"><i /><i /><i /><b>Dor</b><span>Asli app, test data ke saath. Click karke dekhein.</span></div><iframe src="/dashboard" title="Dor app, test data ke saath" loading="lazy" /></div></section>
 
         <section className="say"><h2>Har scam chat ek hi jagah <span className="inline trio"><Logo p="telegram" size={50} /><Logo p="instagram" size={50} /><Logo p="whatsapp" size={50} /></span>. Do accounts <span className="inline"><Mask seed="@stepkart.sale" size={52} /><Mask seed="@neha_hr_tasks" size={52} /></span> ne same UPI ID di? Dor aapko batata hai.</h2></section>
 
         <section className="how" id="how"><div className="how-head"><h2>Chat andar. Saboot bahar.</h2><p>Aap chat approve karke limit set karte hain. AI scammer ko baaton mein lagaye rakhta hai, aur har detail us message ke saath save hoti hai jismein wo mili.</p></div><Demo /></section>
 
-        <section className="stage mid-sky"><Sky /><div className="sheet"><h2 lang="hi">जो लिखा, वो सबूत।</h2><p>Scammer jo type karta hai, Dor use sambhal kar rakhta hai.</p><ul>{COLLECTS.map(([k, tone, t, s]) => <li key={k}><i className={`tile ${tone}`}><Icon name={k} size={24} /></i><span><b>{t}</b><small>{s}</small></span></li>)}</ul></div></section>
+        <section className="stage mid-stage"><Dawn /><div className="sheet"><h2 lang="hi">जो लिखा, वो सबूत।</h2><p>Scammer jo type karta hai, Dor use sambhal kar rakhta hai.</p><ul>{COLLECTS.map(([k, tone, t, s]) => <li key={k}><i className={`tile ${tone}`}><Icon name={k} size={24} /></i><span><b>{t}</b><small>{s}</small></span></li>)}</ul></div></section>
 
         <section className="cards">
           <div className="pale night"><div><h2>AI ke liye pakke rules.</h2><ul>{RULES.map(r => <li key={r}><Icon name="shield" size={23} />{r}</li>)}</ul></div><Guard /></div>
@@ -41,7 +41,7 @@ export function Landing() {
 
         <section className="ready" id="ready"><h2>Aaj kya ready hai.</h2><div><div><h3>Chal raha hai, test data ke saath</h3><ul>{NOW.map(x => <li key={x}><Icon name="check" size={20} />{x}</li>)}</ul></div><div className="next"><h3>Aage ban raha hai</h3><ul>{NEXT.map(x => <li key={x}><i />{x}</li>)}</ul></div></div></section>
 
-        <section className="stage end"><Sky /><div className="end-text"><Mark size={104} /><h2 lang="hi">ठग बोलेगा, सबूत बनेगा।</h2><Link to="/dashboard" className="btn primary big">Dor kholein</Link></div></section>
+        <section className="stage end"><Dawn kites /><div className="end-text"><Mark size={104} /><h2 lang="hi">ठग बोलेगा, सबूत बनेगा।</h2><Link to="/dashboard" className="btn primary big">Dor kholein</Link></div></section>
       </main>
       <footer className="foot"><span>Dor (<span lang="hi">डोर</span>) wo dhaaga hai jo patang ko sambhalta hai.</span><span>Saare accounts aur numbers banaye hue hain.</span></footer>
     </div>
