@@ -27,7 +27,7 @@ export const Mark = ({ size = 48 }: { size?: number }) => (
     <path d="M20 33l4.200 6.300h-8.400z" fill="#C93A00" />
     <path d="M18.700 1.500q1.300-1 2.600 0L35.700 12.400q1.700 1.300 1.100 3.300C34.200 24.300 28.600 31 20 35.800 11.400 31 5.800 24.300 3.200 15.700q-.6-2 1.100-3.300z" fill="#FF7A45" />
     <path d="M20 1q.7 0 1.300.5L35.700 12.400q1.700 1.300 1.100 3.300C34.200 24.300 28.600 31 20 35.800z" fill="#FF5A1F" />
-    <path d={DA} transform="translate(20 19) scale(.82) translate(-20 -17.100)" fill="#10054D" />
+    <path d={DA} transform="translate(20 19) scale(.82) translate(-20 -17.100)" fill="#0A0B09" />
   </svg>
 )
 /** An account: its character, with the platform in the corner. */
