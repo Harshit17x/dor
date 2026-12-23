@@ -5,7 +5,8 @@ import { fmtFull } from '../labels.ts'
 import { Icon } from '../icons.tsx'
 import { Loading, Problem, useAction } from '../ui.tsx'
 
-const SAID: Record<string, string> = { 'case.created': 'Case created', 'conversation.approve': 'Conversation approved', 'conversation.pause': 'Conversation paused', 'conversation.resume': 'Conversation resumed', 'conversation.takeover': 'Taken over by investigator', 'conversation.release': 'Handed back to AI', 'conversation.stop': 'Conversation stopped', 'scope.authorized': 'New scope authorized', 'message.received': 'Message received', 'message.sent': 'Message sent', 'finding.recorded': 'Finding recorded', 'finding.accepted': 'Finding accepted', 'finding.rejected': 'Finding rejected', 'finding.pending': 'Finding reopened', 'finding.corrected': 'Finding corrected', 'match.suggested': 'Match suggested', 'match.accepted': 'Match accepted', 'match.rejected': 'Match rejected', 'match.pending': 'Match reopened' }
+const SAID: Record<string, string> = { 'case.created': 'Case created', 'conversation.approve': 'Chat approved', 'conversation.pause': 'Chat paused', 'conversation.resume': 'Chat resumed', 'conversation.takeover': 'Taken over by investigator', 'conversation.release': 'Handed back to AI', 'conversation.stop': 'Chat stopped', 'scope.authorized': 'New limits approved', 'message.received': 'Message received', 'message.sent': 'Message sent', 'finding.recorded': 'Detail recorded', 'finding.accepted': 'Detail accepted', 'finding.rejected': 'Detail rejected', 'finding.pending': 'Detail reopened', 'finding.corrected': 'Detail corrected', 'match.suggested': 'Possible link found', 'match.accepted': 'Accounts linked', 'match.rejected': 'Marked not related', 'match.pending': 'Link reopened' }
+const WHO: Record<string, string> = { extraction: 'found automatically', matching: 'found automatically', platform: 'from the suspect', ai: 'by the AI', investigator: 'by you', 'test setup': 'test setup' }
 interface Check { ok: boolean; messages: number; audit: number; brokenAt: string | null }
 export function RecordPage() {
   const { data, error } = useData<AuditEntry[]>('/audit')
@@ -14,11 +15,11 @@ export function RecordPage() {
   if (!data) return error ? <Problem text={error} /> : <Loading />
   return (
     <>
-      <header className="page-head"><div><h1>An unbroken thread</h1><p>Every action by the AI or an investigator. Each entry carries the hash of the one before it, so a change anywhere breaks the chain.</p></div>
-        <button className="btn primary" disabled={busy} onClick={() => { setR(null); void act(async () => setR(await api<Check>('/audit/verify'))) }}><Icon name="shield" />Check the record</button></header>
+      <header className="page-head"><div><h1>Activity log</h1><p>Everything the AI or an investigator did, newest first. If anyone changes an old entry, the check will show it.</p></div>
+        <button className="btn primary" disabled={busy} onClick={() => { setR(null); void act(async () => setR(await api<Check>('/audit/verify'))) }}><Icon name="shield" />Check for changes</button></header>
       {failed && <Problem text={failed} />}
-      {r && <p className={`verdict ${r.ok ? 'ok' : 'bad'}`} role="status"><Icon name={r.ok ? 'check' : 'cross'} />{r.ok ? `Intact. ${r.messages} messages and ${r.audit} entries were recomputed and match.` : `The record was changed. The first mismatch is at ${r.brokenAt}.`}</p>}
-      <ol className={`chain ${r ? (r.ok ? "sound" : "broken") : ""}`}>{data.map((a, i) => <li key={a.id} style={{ ["--i" as string]: Math.min(i, 40) }}><i /><div><b>{SAID[a.action] ?? a.action}</b><span>{a.target}, by {a.actor}</span></div><time>{fmtFull(a.at)}</time><code title={`SHA-256 ${a.hash}`}>{a.hash.slice(0, 10)}</code></li>)}</ol>
+      {r && <p className={`verdict ${r.ok ? 'ok' : 'bad'}`} role="status"><Icon name={r.ok ? 'check' : 'cross'} />{r.ok ? `Nothing was changed. ${r.messages} messages and ${r.audit} log entries were checked.` : `The record was changed. The first mismatch is at ${r.brokenAt}.`}</p>}
+      <ol className={`chain ${r ? (r.ok ? "sound" : "broken") : ""}`}>{data.map((a, i) => <li key={a.id} style={{ ["--i" as string]: Math.min(i, 40) }}><i /><div><b>{SAID[a.action] ?? a.action}</b><span>{a.target.replace('finding', 'detail').replace('conversation', 'chat').replace('match', 'link')}, {WHO[a.actor] ?? `by ${a.actor}`}</span></div><time>{fmtFull(a.at)}</time><code title={`SHA-256 ${a.hash}`}>{a.hash.slice(0, 10)}</code></li>)}</ol>
       {data.length >= 200 && <p className="quiet">Showing the latest 200 entries.</p>}
     </>
   )

@@ -1,29 +1,21 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { still } from './motion.ts'
 type Theme = 'light' | 'dark'
 
-const BANDS = 14
-/** One frame of the change: bands of the new theme pass in from alternate sides, like a shuttle laying weft. */
-function woven(p: number): string {
-  const left = ['0% 0%'], right: string[] = []
-  for (let i = 0; i < BANDS; i++) {
-    const a = i / BANDS * 100, b = (i + 1) / BANDS * 100 + .15, q = Math.min(1, Math.max(0, p * 1.7 - i / BANDS * .7)), x = (1 - (1 - q) ** 3) * 100
-    if (i % 2) right.push(`100% ${a}%`, `${100 - x}% ${a}%`, `${100 - x}% ${b}%`, `100% ${b}%`)
-    else left.push(`0% ${a}%`, `${x}% ${a}%`, `${x}% ${b}%`, `0% ${b}%`)
-  }
-  return `polygon(${[...left, '0% 100%', '100% 100%', ...right.reverse(), '100% 100%', '0% 100%'].join(',')})`
-}
 export function ThemeToggle() {
   const [theme, set] = useState<Theme>(() => document.documentElement.dataset.theme as Theme)
   const next: Theme = theme === 'dark' ? 'light' : 'dark'
-  const toggle = () => {
+  const toggle = (e: MouseEvent) => {
     const root = document.documentElement
     const apply = () => { root.dataset.theme = next; try { localStorage.setItem('dor-theme', next) } catch { /* private mode: keep it for this visit */ } flushSync(() => set(next)) }
     if (!document.startViewTransition || still()) return apply()
     root.classList.add('theme-changing')
     const t = document.startViewTransition(apply)
-    t.ready.then(() => root.animate({ clipPath: Array.from({ length: 41 }, (_, i) => woven(i / 40)) }, { duration: 1000, easing: 'linear', pseudoElement: '::view-transition-new(root)' })).catch(() => {})
+    // The new theme opens as a circle from the button.
+    const b = e.currentTarget.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2
+    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+    t.ready.then(() => root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 650, easing: 'cubic-bezier(.4,0,.1,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {})
     t.finished.finally(() => root.classList.remove('theme-changing'))
   }
   return (

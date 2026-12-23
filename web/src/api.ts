@@ -13,14 +13,16 @@ export async function api<T>(path: string, init?: { method: string; body?: unkno
 const listeners = new Set<() => void>()
 let source: EventSource | null = null
 function connect() {
-  if (source || !listeners.size) return
+  if (source || document.hidden || !listeners.size) return
   source = new EventSource('/api/events')
   // "ready" also fires after a reconnect, so anything missed while away is fetched again.
   for (const e of ['change', 'ready']) source.addEventListener(e, () => listeners.forEach(l => l()))
 }
-// Browsers allow six connections per site. A page kept in history must not hold one of them.
-addEventListener('pagehide', () => { source?.close(); source = null })
+// Browsers allow six connections per site, so only the page being looked at holds one. It catches up on return.
+const release = () => { source?.close(); source = null }
+addEventListener('pagehide', release)
 addEventListener('pageshow', connect)
+document.addEventListener('visibilitychange', () => document.hidden ? release() : connect())
 function subscribe(fn: () => void) {
   listeners.add(fn); connect()
   return () => { listeners.delete(fn) }

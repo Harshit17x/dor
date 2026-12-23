@@ -1,7 +1,7 @@
 # Dor
 
 *Dor* (डोर) means thread. Dor is an investigator-controlled honeypot for online fraud cases. Every
-finding is tied by a visible thread to the exact words it came from.
+finding stays tied to the exact message it came from.
 
 - [What the brief asks for](docs/ANALYSIS.md)
 - [Build plan](docs/PLAN.md)
@@ -37,7 +37,7 @@ In a second terminal:
 npm run dev:web
 ```
 
-Open http://localhost:5173. Running `npm run seed` again starts fresh and keeps the old records in `data/`.
+Open http://localhost:5173 for the first page, then **Open the dashboard**. Running `npm run seed` again starts fresh and keeps the old records in `data/`.
 
 For a single production server on http://localhost:8787: `npm run build`, then `npm start`.
 

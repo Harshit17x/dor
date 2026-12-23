@@ -6,7 +6,7 @@ Each phase ends with something that runs, passing tests and a local commit.
 
 | Topic | Choice | Reason |
 |---|---|---|
-| Interface | Evidence Thread, as a living loom | Drawn lines from quoted words to findings make rule 1 visible |
+| Interface | A first page that explains the project, then a plain dashboard | Judges must understand it in seconds. Tapping a detail shows the exact words it came from, which keeps rule 1 visible |
 | AI | Our own fine-tuned local model | Case data never leaves the machine (D9) |
 | Live platforms | Telegram and Instagram | Chosen by the project owner |
 | Server | Node, TypeScript, Hono, SQLite | One process can hold connectors, agents and the browser |
@@ -19,8 +19,8 @@ by SHA-256. Rule-based extraction with exact text positions, matching, fraud sig
 **Done when** tests prove tampering is detected and a shared UPI ID links two conversations.
 
 ## Phase 2: Interface (done)
-Overview, conversation with evidence threads, cases, matches, account profile, connections, audit.
-Redesigned on 23 December 2026: conversations are strings that can be plucked, each case has a cloth woven from its findings, a match is tied or cut, and no photos are used.
+First page, dashboard, chat with its details beside it, cases, matches, account profile, connections, audit.
+Simplified on 23 December 2026: true black dark theme, plain words, no strings, no photos.
 Light and dark themes with an animated change. Test data is labelled as test data everywhere.
 **Done when** every control works against the real server in both themes.
 

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ConversationStatus, FraudSuggestion, Message, Platform } from '../../shared/types.ts'
 import { CATEGORY, PLATFORM, STATUS } from './labels.ts'
 import { Icon } from './icons.tsx'
+import { ease, still } from './motion.ts'
 
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><h2>{title}</h2>{children}</div>
-export const Loading = () => <div className="loading" role="status"><svg viewBox="0 0 120 20" width="120" height="20" aria-hidden="true"><path d="M2 10c15-14 25 14 40 0s25 14 40 0 25 14 36 0" /></svg><span className="sr">Loading</span></div>
+export const Loading = () => <div className="loading" role="status"><i /><i /><i /><span className="sr">Loading</span></div>
 export const Problem = ({ text }: { text: string }) => <p className="problem" role="alert">{text}</p>
 export const Status = ({ s }: { s: ConversationStatus }) => <span className={`status ${s}`}><i />{STATUS[s]}</span>
 export const On = ({ p }: { p: Platform }) => <span className="on"><Icon name={p} size={15} />{PLATFORM[p]}</span>
@@ -35,7 +36,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 }
 
 export function Pattern({ list, messages, onPick }: { list: FraudSuggestion[]; messages?: Message[]; onPick?: (id: number) => void }) {
-  if (!list.length) return <p className="quiet">No fraud pattern has shown up in the messages so far.</p>
+  if (!list.length) return <p className="quiet">No signs of fraud in the messages so far.</p>
   const main = list.find(l => l.category !== 'other')
   return (
     <div className="pattern">
@@ -52,4 +53,18 @@ export function Pattern({ list, messages, onPick }: { list: FraudSuggestion[]; m
       </ul>
     </div>
   )
+}
+
+/** Counts up to a number the first time it appears. */
+export function Count({ to }: { to: number }) {
+  const [n, set] = useState(still() ? to : 0)
+  const from = useRef(n)
+  useEffect(() => {
+    if (still()) return set(to)
+    let id = 0; const a = from.current, t0 = performance.now()
+    const step = (t: number) => { const v = Math.round(a + (to - a) * ease((t - t0) / 900)); from.current = v; set(v); if (v !== to) id = requestAnimationFrame(step) }
+    id = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(id)
+  }, [to])
+  return <span aria-label={String(to)}>{n}</span>
 }

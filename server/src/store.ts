@@ -299,6 +299,6 @@ export function overview(db: DB): Overview {
     counts: { active: n('active'), awaiting: n('awaiting_approval'), paused: n('paused'), completed: n('completed'), pendingMatches: matches.filter(m => m.status === 'pending').length, findings: f.n, unverified: f.p ?? 0 },
     conversations, matches, connections: connections(),
     knots: all(db, "SELECT f.*, m.sent_at FROM findings f JOIN messages m ON m.id = f.message_id WHERE f.verification <> 'rejected' ORDER BY m.sent_at").map(r => ({ findingId: r.id, conversationId: r.conversation_id, kind: r.kind, normalized: r.normalized, value: r.corrected_value ?? r.value, at: r.sent_at })),
-    model: { ready: false, note: 'Our own model is trained in Phase 3. Until then no AI replies are sent.' },
+    model: { ready: false, note: 'The AI model is not trained yet, so it is not replying.' },
   }
 }
