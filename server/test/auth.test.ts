@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as s from '../src/store.ts'
-import { accounts } from '../src/auth.ts'
+import { accounts, withoutLogin } from '../src/auth.ts'
 import { NEW, PW, world } from './auth-world.ts'
 
 test('nothing can be read or changed without signing in', async () => {
@@ -41,4 +41,13 @@ test('taking away access works at once, and the last admin stays', async () => {
   await w.call(`/api/admin/people/${people[1].id}`, { as: admin, method: 'PATCH', body: { off: true } })
   assert.equal((await w.call('/api/cases', { as: inv })).status, 401); assert.equal((await w.call('/api/signin', { body: { name: 'Ira', password: NEW } })).status, 401)
   assert.equal((await w.call(`/api/admin/people/${people[0].id}`, { as: admin, method: 'PATCH', body: { off: true } })).status, 409)
+})
+
+test('Dor opens without sign-in on this computer, and asks for it when others could reach it', async () => {
+  assert.equal(withoutLogin({}, '127.0.0.1')?.role, 'admin'); assert.equal(withoutLogin({ DOR_LOGIN: 'off' }, '0.0.0.0')?.role, 'admin')
+  for (const [env, host] of [[{ DOR_LOGIN: 'on' }, '127.0.0.1'], [{}, '0.0.0.0'], [{ DOR_LOGIN: 'off', DOR_ORIGIN: 'https://dor.example' }, '127.0.0.1']] as const) assert.equal(withoutLogin(env, host), undefined)
+  const w = world({ as: withoutLogin({}, '127.0.0.1') }), me = (await w.call('/api/me')).json
+  assert.deepEqual([me.user.name, me.setup, me.needsCode], ['Investigator', false, false]); assert.equal((await w.call('/api/cases')).status, 200)
+  assert.equal((await w.call('/api/cases/1/remarks', { body: { text: 'Seen' } })).status, 201)
+  assert.equal((await w.call('/api/cases/1/remarks', { body: { text: 'Seen' }, head: { origin: 'https://evil.example' } })).status, 403)
 })

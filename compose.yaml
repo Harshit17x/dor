@@ -5,6 +5,8 @@ services:
     init: true
     ports: ["127.0.0.1:8787:8787", "127.0.0.1:8788:8788"]
     environment:
+      # No sign-in, because only this computer can reach the ports above. Use DOR_LOGIN=on before you change them.
+      DOR_LOGIN: ${DOR_LOGIN:-off}
       DOR_MODEL_URL: http://host.docker.internal:8789
       DOR_MODEL_KEY: ${DOR_MODEL_KEY:-}
     # Records and the key that opens the saved platform keys are kept apart.

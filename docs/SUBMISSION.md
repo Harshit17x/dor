@@ -38,7 +38,7 @@ the evidence: it holds each message with the platform's own message id, time and
 - `npm run seed` loads made-up cases. They are marked as test data everywhere.
 - Two test shops run at http://127.0.0.1:8790 while Dor is running. The index page changes their layout, to show that the browser agent adapts.
 - **Test scammer ke saath practice**, inside a test chat, plays a scammer who goes off script.
-- There are no ready-made passwords. The first person to open Dor makes the admin account.
+- Dor opens without sign-in, so no demonstration account is needed.
 - **Missing:** Telegram and Instagram accounts for the demonstration.
 
 ## 7. Sample records and extracted intelligence
@@ -60,16 +60,20 @@ the evidence: it holds each message with the platform's own message id, time and
 - The AI model needs a Mac with an Apple chip.
 - Case records on disk are readable by this computer's user, and are not encrypted by Dor. Turn on FileVault. Platform keys are encrypted.
 - The record check finds a changed message or log entry. It cannot stop someone with full control of the computer from rebuilding the whole record.
+- Sign-in is off by default, so anyone using this computer can open every case. Rule 9 of the brief asks for access controls: use `DOR_LOGIN=on` for real case data.
 - For more than one computer, put Dor behind HTTPS and set `DOR_ORIGIN` to its address. This has not been tried.
 - Checked in Chrome only: not Safari, Firefox, a screen reader or a real phone.
 
 ## How access is protected
+Roles, passwords and sessions apply only with `DOR_LOGIN=on`. The rest always applies. Dor turns sign-in on by itself when `DOR_ORIGIN` is set
+or when it listens to other computers. Without sign-in, the activity log names every person "Investigator".
+
 | | |
 |---|---|
 | Roles | A viewer reads. An investigator works on cases. An admin also manages people, keys and switches |
 | Passwords | Stored as scrypt hashes. After five wrong tries the name is locked for a while. A password chosen by an admin must be replaced at first sign-in |
 | Sessions | End after 12 hours, on sign-out, on a password change, and at once when access is removed |
-| Activity | Every action carries the person's name. Entries cannot be edited or deleted through Dor |
+| Activity | Every action is logged, with the person's name when sign-in is on. Entries cannot be edited or deleted through Dor |
 | Platform keys | AES-256-GCM. The key that opens them is in `~/.dor/key`, outside the project. Keys are never shown again |
-| Outside connections | An admin can switch off live platforms and website visits. Each is checked again before every send |
+| Outside connections | Live platforms and website visits can be switched off. Each is checked again before every send |
 | Other websites | Requests from other pages and unknown addresses are refused |

@@ -102,3 +102,9 @@ export function accounts(db: DB, now = Date.now) {
     },
   }
 }
+
+/** Dor opens without sign-in on this computer. DOR_LOGIN=on asks for it, and so does anything that lets other computers in. */
+export function withoutLogin(env: Record<string, string | undefined>, host: string): User | undefined {
+  const ask = env.DOR_ORIGIN ? true : env.DOR_LOGIN ? env.DOR_LOGIN !== 'off' : host !== '127.0.0.1'
+  return ask ? undefined : { id: 0, name: 'Investigator', role: 'admin', temp: false, off: false, at: '' }
+}

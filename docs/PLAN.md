@@ -55,6 +55,6 @@ and meaning rather than fixed selectors, records each step, and stops at a CAPTC
 PDF report, CSV and Excel, and an evidence pack that keeps the original record apart from AI output, with SHA-256 for every file.
 
 ## Phase 7: Security and submission (done)
-Sign-in with three roles, names in the activity log, encrypted platform keys, switches for live platforms and websites, a read-only
+Optional sign-in with three roles (off unless `DOR_LOGIN=on`), an activity log, encrypted platform keys, switches for live platforms and websites, a read-only
 demo for visitors, and [the nine items of section F](SUBMISSION.md). The Docker version was built and tested on 23 December 2026: sign-in, the real model,
 both test shops, all four report files, the delivery port, and records kept after the container is replaced.

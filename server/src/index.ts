@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Platform } from '../../shared/types.ts'
 import { createApp } from './app.ts'
+import { withoutLogin } from './auth.ts'
 import { localBrain, remoteBrain } from './ai/local.ts'
 import { openDb } from './db.ts'
 import { demo } from './demo.ts'
@@ -23,8 +24,8 @@ const brain = process.env.DOR_MODEL_URL ? remoteBrain(process.env.DOR_MODEL_URL,
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { brain.close(); app.end(); process.exit(0) })
 const file = process.env.DOR_DB ?? 'data/dor.db', dir = dirname(file), db = openDb(file), live: Connectors = new Map(), photos = join(dir, 'pages')
 // If other computers can reach Dor, only someone who can read this window may become the first admin.
-const setupCode = host === '127.0.0.1' ? undefined : randomBytes(5).toString('hex')
-const app = createApp(db, brain, live, { photos, exports: join(dir, 'exports'), setupCode, origin: process.env.DOR_ORIGIN, demo: demo(), outside: () => out, web: (heard, changed) => websites(db, heard, changed, photos) })
+const me = withoutLogin(process.env, host), setupCode = me || host === '127.0.0.1' ? undefined : randomBytes(5).toString('hex')
+const app = createApp(db, brain, live, { as: me, photos, exports: join(dir, 'exports'), setupCode, origin: process.env.DOR_ORIGIN, demo: demo(), outside: () => out, web: (heard, changed) => websites(db, heard, changed, photos) })
 if (setupCode && !db.prepare('SELECT 1 FROM users').get()) console.log(`Setup code for the first admin: ${setupCode}`)
 
 const link = platforms(db, live, app.received, app.changed)

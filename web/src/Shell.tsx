@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { ConversationSummary, Overview } from '../../shared/types.ts'
 import { Face, Mark } from './Cast.tsx'
 import { Icon } from './icons.tsx'
-import { demo } from './api.ts'
 import { Logo } from './Logo.tsx'
 import { useCan, useMe } from './me.tsx'
 import { go, Link } from './router.tsx'
@@ -45,7 +44,7 @@ export function Shell({ path, o, children }: { path: string; o: Overview | null;
             <Link to="/cases" aria-current={here('/cases')}><Icon name="cases" size={20} />Cases</Link>
             <Link to="/matches" aria-current={here('/matches')}><Icon name="matches" size={20} />Jude hue accounts{pending > 0 && <b key={pending} className="count" aria-label={`${pending} faisle baaki`}>{pending}</b>}</Link>
             <Link to="/record" aria-current={here('/record')}><Icon name="record" size={20} />Activity log</Link>
-            {!demo && me && <Link to="/people" aria-current={here('/people')}><Icon name="user" size={20} />{me.role === 'admin' ? 'Aap aur team' : me.name}</Link>}
+            {me && me.id > 0 && <Link to="/people" aria-current={here('/people')}><Icon name="user" size={20} />{me.role === 'admin' ? 'Aap aur team' : me.name}</Link>}
           </nav>
           <div className="side-end"><ThemeToggle /><Link to="/connections" className="btn apps" aria-current={here('/connections')}>Platforms<span><Logo p="telegram" size={22} /><Logo p="instagram" size={22} /><Logo p="whatsapp" size={22} /></span></Link></div>
         </aside>

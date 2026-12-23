@@ -13,7 +13,7 @@ Use only people who agreed to take part. Dor asks you to confirm this before eac
 
 ## 2. Give Dor the token (you do this)
 
-In Dor, sign in as the admin, open **Platforms**, then **Telegram**, and paste the token there. It is stored encrypted.
+In Dor, open **Platforms**, then **Telegram**, and paste the token there. It is stored encrypted.
 Or put it in `.env` as `TELEGRAM_BOT_TOKEN` and restart Dor.
 
 No public address or tunnel is needed: Dor asks Telegram for new messages.

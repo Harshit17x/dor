@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Me, Overview, User } from '../../shared/types.ts'
 import { api, demo, onLeave, useData } from './api.ts'
-import { MeCtx } from './me.tsx'
+import { MeCtx, useMe } from './me.tsx'
 import { Link, usePath } from './router.tsx'
 import { framed, MenuButton, Shell } from './Shell.tsx'
 import { Landing } from './pages/Landing.tsx'
@@ -36,7 +36,7 @@ function Gate({ path }: { path: string }) {
 }
 
 function Product({ path }: { path: string }) {
-  const o = useData<Overview>('/overview')
+  const o = useData<Overview>('/overview'), me = useMe()!
   const seg = path.split('/').filter(Boolean)
   const id = Number(seg[1])
   let page = <Empty title="Ye page nahi hai"><Link to="/dashboard" className="btn">Dor par jayein</Link></Empty>, title = 'Nahi mila', chat = false
@@ -49,7 +49,7 @@ function Product({ path }: { path: string }) {
   else if (seg[0] === 'matches') { page = <Matches />; title = 'Jude hue accounts' }
   else if (seg[0] === 'connections') { page = <Connections />; title = 'Platforms' }
   else if (seg[0] === 'record') { page = <RecordPage />; title = 'Activity log' }
-  else if (seg[0] === 'people' && !demo) { page = <People />; title = 'Aap aur team' }
+  else if (seg[0] === 'people' && me.id > 0) { page = <People />; title = 'Aap aur team' }
   useEffect(() => { document.title = `${title} · Dor` }, [title])
   return <Shell path={path} o={o.data}>{chat ? page : <div className="pane" key={path}><MenuButton /><div className="page">{page}</div></div>}</Shell>
 }

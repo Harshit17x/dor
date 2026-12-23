@@ -16,7 +16,7 @@ finding stays tied to the exact message it came from.
 | 4. Live platforms | Telegram, Instagram, WhatsApp, Messenger and X are built and tested against pretend services. **None has been used for real**: they need your keys. [Telegram](docs/TELEGRAM.md) takes about two minutes, [Instagram](docs/INSTAGRAM.md) longer |
 | 5. Shop websites | Done, on the two included test shops. [How it works](docs/WEBSITES.md) |
 | 6. Reports and export | Done: PDF, Excel, CSV and a full evidence pack. [Sample](sample/) |
-| 7. Security and submission | Done: sign-in, roles, encrypted keys, switches, and a Docker version tested on an Apple chip Mac |
+| 7. Security and submission | Done: encrypted keys, switches, optional sign-in with roles, and a Docker version tested on an Apple chip Mac |
 
 All included cases are scripted test data with invented people, accounts and identifiers.
 
@@ -36,7 +36,9 @@ In a second terminal:
 npm run dev:web
 ```
 
-Open http://localhost:5173 and choose **Dor kholein**. The first time, you make the admin account. The admin adds everyone else under **Aap aur team**.
+Open http://localhost:5173 and choose **Dor kholein**. It opens directly, without sign-in.
+
+Anyone using this computer can then open every case. To ask for a name and password, put `DOR_LOGIN=on` in `.env` and restart Dor.
 
 The app inside the main page is a made-up, read-only copy, so visitors never see real cases.
 
@@ -87,7 +89,7 @@ In a second terminal:
 docker compose up --build
 ```
 
-Open http://127.0.0.1:8787. The first admin needs the setup code printed in that terminal. `docker compose down` stops Dor and keeps the
+Open http://127.0.0.1:8787. `docker compose down` stops Dor and keeps the
 records. Adding `-v` deletes them for good.
 
 The two test shops work for Dor's own browser, but you cannot open them in yours: they stay inside the container.
