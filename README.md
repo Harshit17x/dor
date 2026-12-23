@@ -6,6 +6,24 @@ finding stays tied to the exact message it came from.
 - [What to submit, and where it is](docs/SUBMISSION.md)
 - [What the brief asks for](docs/ANALYSIS.md), the [build plan](docs/PLAN.md) and the [original brief](docs/BRIEF.pdf)
 
+## Screenshots
+
+![Dor landing page](docs/screenshots/landing.png)
+
+| Overview | Cases |
+|---|---|
+| ![Overview dashboard](docs/screenshots/dashboard.png) | ![Cases list](docs/screenshots/cases.png) |
+
+| Conversation & extracted details | Linked accounts across cases |
+|---|---|
+| ![Conversation view with extracted findings and controls](docs/screenshots/conversation.png) | ![Linked accounts matching view](docs/screenshots/matches.png) |
+
+![Case detail page with accounts, remarks, and exports](docs/screenshots/case-detail.png)
+
+| Sample PDF report — summary | Sample PDF report — identifiers |
+|---|---|
+| ![Sample PDF investigation report page 1](docs/screenshots/report-page-1.png) | ![Sample PDF investigation report page 2](docs/screenshots/report-page-2.png) |
+
 ## Status
 
 | Phase | State |
@@ -100,3 +118,7 @@ The two test shops work for Dor's own browser, but you cannot open them in yours
 npm test
 npm run typecheck
 ```
+
+## Copyright
+
+Copyright © 2026 Harshit Bisht. All rights reserved. See [LICENSE](LICENSE) for details.
