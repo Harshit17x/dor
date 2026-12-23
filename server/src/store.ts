@@ -10,7 +10,8 @@ import { connections } from './connections.ts'
 import type { Connectors } from './deliver.ts'
 
 type Row = Record<string, any>
-export class Refused extends Error { status: 400 | 404 | 409; constructor(m: string, s: 400 | 404 | 409 = 409) { super(m); this.status = s } }
+type Code = 400 | 401 | 403 | 404 | 409 | 429
+export class Refused extends Error { status: Code; constructor(m: string, s: Code = 409) { super(m); this.status = s } }
 
 const toCase = (r: Row): Case => ({ id: r.id, ref: r.ref, title: r.title, category: r.category, background: r.background, priorRefs: r.prior_refs, createdAt: r.created_at, isTest: !!r.is_test })
 const toAccount = (r: Row): Account => ({ id: r.id, caseId: r.case_id, platform: r.platform, handle: r.handle, displayName: r.display_name })
@@ -30,6 +31,9 @@ export function audit(db: DB, actor: string, action: string, target: string, det
   run(db, 'INSERT INTO audit (at, actor, action, target, detail, prev_hash, hash) VALUES (?,?,?,?,?,?,?)',
     at, actor, action, target, body, prev, chainHash(prev, [at, actor, action, target, body]))
 }
+/** Ways out that an admin can close: live platforms, and websites. */
+export const isOff = (db: DB, name: 'live' | 'web') => one(db, 'SELECT is_on FROM switches WHERE name = ?', name)?.is_on === 0
+export const setSwitch = (db: DB, name: 'live' | 'web', on: boolean) => { run(db, 'INSERT INTO switches (name, is_on) VALUES (?,?) ON CONFLICT (name) DO UPDATE SET is_on = excluded.is_on', name, Number(on)) }
 export function listAudit(db: DB, limit = 200): AuditEntry[] {
   return all(db, 'SELECT * FROM audit ORDER BY id DESC LIMIT ?', limit).map(r => ({ id: r.id, at: r.at, actor: r.actor, action: r.action, target: r.target, detail: JSON.parse(r.detail), prevHash: r.prev_hash, hash: r.hash }))
 }
@@ -156,10 +160,11 @@ export function markUndelivered(db: DB, platform: Platform, mid: string) {
   if (m) audit(db, 'platform', 'message.undelivered', `conversation ${m.conversation_id}`, { message: m.id })
 }
 /** True once a real message has been both received and answered. */
-export function provenLive(db: DB, platform: Platform): boolean {
-  const n = one(db, `SELECT COUNT(DISTINCT m.delivery) n FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN accounts a ON a.id = c.account_id
-    WHERE a.platform = ? AND c.simulated = 0 AND m.delivery IN ('received', 'sent')`, platform)!.n
-  return n === 2
+export function provenLive(db: DB, platform: Platform): 'yes' | 'own' | 'no' {
+  const l = all(db, `SELECT a.handle, COUNT(DISTINCT m.delivery) n FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN accounts a ON a.id = c.account_id
+    WHERE a.platform = ? AND c.simulated = 0 AND m.delivery IN ('received', 'sent') GROUP BY a.id`, platform).filter(r => r.n === 2)
+  // Our own test shops run on this computer. Talking to them shows that it works, not that it was used on a real website.
+  return l.some(r => platform !== 'web' || !/^(https?:\/\/)?(127\.0\.0\.1|localhost)(:|\/|$)/i.test(r.handle)) ? 'yes' : l.length ? 'own' : 'no'
 }
 
 // ---------- websites ----------
@@ -179,7 +184,7 @@ export const PAGE_NOTE = '[Web page: '
 export const fromPage = (text: string) => text.startsWith(PAGE_NOTE)
 
 // ---------- messages ----------
-export interface NewMessage { author: Author; text: string; delivery: Message['delivery']; platformMessageId?: string; sentAt?: string }
+export interface NewMessage { author: Author; text: string; delivery: Message['delivery']; platformMessageId?: string; sentAt?: string; /** The person who wrote it, when it was a person. */ by?: string }
 /** Records the original message, then extracts and compares. All or nothing. */
 export function recordMessage(db: DB, conversationId: number, m: NewMessage): number {
   getConversation(db, conversationId)
@@ -195,7 +200,7 @@ export function recordMessage(db: DB, conversationId: number, m: NewMessage): nu
     const prev = last?.hash ?? GENESIS
     const id = Number(run(db, 'INSERT INTO messages (conversation_id,seq,author,text,platform_message_id,sent_at,delivery,prev_hash,hash) VALUES (?,?,?,?,?,?,?,?,?)',
       ...messageFields(r), prev, chainHash(prev, messageFields(r))).lastInsertRowid)
-    audit(db, m.author === 'suspect' ? 'platform' : m.author, m.author === 'suspect' ? 'message.received' : 'message.sent', `conversation ${conversationId}`, { message: id, delivery: m.delivery }, at)
+    audit(db, m.by ?? (m.author === 'suspect' ? 'platform' : m.author), m.author === 'suspect' ? 'message.received' : 'message.sent', `conversation ${conversationId}`, { message: id, delivery: m.delivery }, at)
     if (m.author === 'suspect') analyse(db, conversationId, id, m.text, at)
     return id
   })
@@ -429,7 +434,7 @@ export function overview(db: DB, model: Overview['model'], live: Connectors = ne
   const f = one(db, "SELECT COUNT(*) n, SUM(verification = 'pending') p FROM findings WHERE verification <> 'rejected'")!
   return {
     counts: { active: n('active'), awaiting: n('awaiting_approval'), paused: n('paused'), completed: n('completed'), pendingMatches: matches.filter(m => m.status === 'pending').length, findings: f.n, unverified: f.p ?? 0 },
-    conversations, matches, connections: connections(live, p => provenLive(db, p)),
+    conversations, matches, connections: connections(live, p => provenLive(db, p), p => isOff(db, p === 'web' ? 'web' : 'live')),
     knots: all(db, "SELECT f.*, m.sent_at FROM findings f JOIN messages m ON m.id = f.message_id WHERE f.verification <> 'rejected' ORDER BY m.sent_at").map(r => ({ findingId: r.id, conversationId: r.conversation_id, kind: r.kind, normalized: r.normalized, value: r.corrected_value ?? r.value, at: r.sent_at })),
     model,
   }

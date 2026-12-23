@@ -5,6 +5,7 @@ import { FAMILY, fmtFull, KIND, PLATFORM } from './labels.ts'
 import { Face } from './Cast.tsx'
 import { Icon } from './icons.tsx'
 import { still } from './motion.ts'
+import { useCan } from './me.tsx'
 import { Link } from './router.tsx'
 import { Problem, Quote, useAction } from './ui.tsx'
 
@@ -15,7 +16,7 @@ const Side = ({ s }: { s: MatchSide }) => (
 /** One question: are these two accounts connected? Yes joins the halves, no pushes them apart. */
 export function Review({ m, onDone, stay }: { m: Match; onDone?: () => void; stay?: boolean }) {
   const [to, setTo] = useState<Verification | null>(null)
-  const { error, act } = useAction()
+  const { error, act } = useAction(), can = useCan()
   const choose = async (status: Verification) => {
     if (to) return
     setTo(status)
@@ -29,9 +30,9 @@ export function Review({ m, onDone, stay }: { m: Match; onDone?: () => void; sta
     <article id={`match${m.id}`} className={`review ${FAMILY[m.kind]} is-${state} ${to && !stay ? 'going' : ''}`}>
       <header><small><Icon name={m.kind} size={18} />{m.strength === 'exact' ? `${KIND[m.kind]}: dono accounts ne yahi diya` : `${KIND[m.kind]}: milta-julta hai, same nahi`}</small><h3>{m.value}</h3></header>
       <div className="halves"><Side s={m.a} /><span className="join" aria-hidden="true"><Icon name={state === 'rejected' ? 'cross' : state === 'accepted' ? 'check' : 'matches'} size={20} /></span><Side s={m.b} /></div>
-      <footer>{m.status === 'pending'
+      <footer>{!can ? <p>{m.status === 'accepted' ? 'Investigator ne in accounts ko joda.' : m.status === 'rejected' ? 'Investigator ne inhe alag bataya.' : 'Investigator ka faisla baaki hai.'}</p> : m.status === 'pending'
         ? <><p>Kya ye accounts jude hue hain?</p><button className="opt yes" disabled={!!to} onClick={() => choose('accepted')}><i><Icon name="matches" size={17} /></i>Haan, jodein</button><button className="opt" disabled={!!to} onClick={() => choose('rejected')}><i><Icon name="cross" size={17} /></i>Nahi, alag hain</button></>
-        : <><p>{m.status === 'accepted' ? 'Aapne in accounts ko joda.' : 'Aapne inhe alag bataya.'}</p><button className="btn" disabled={!!to} onClick={() => choose('pending')}>Wapas lein</button></>}</footer>
+        : <><p>{m.status === 'accepted' ? 'Ye accounts jude hue hain.' : 'Ye accounts alag hain.'}</p><button className="btn" disabled={!!to} onClick={() => choose('pending')}>Wapas lein</button></>}</footer>
       {error && <Problem text={error} />}
     </article>
   )

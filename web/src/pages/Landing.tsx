@@ -26,7 +26,7 @@ export function Landing() {
         </Orbit></section>
 
         <section className="stage" aria-label="Dor app"><Code />
-          <div className="window"><div className="titlebar"><i /><i /><i /><b>Dor</b><span>Asli app, test data ke saath. Click karke dekhein.</span></div><iframe src="/dashboard" title="Dor app, test data ke saath" loading="lazy" /></div></section>
+          <div className="window"><div className="titlebar"><i /><i /><i /><b>Dor</b><span>Asli app, banaye hue data ke saath. Click karke dekhein.</span></div><iframe src="/dashboard" name="dor-demo" title="Dor app, test data ke saath" loading="lazy" /></div></section>
 
         <section className="say"><h2>Har scam chat ek hi jagah <span className="inline trio"><Logo p="telegram" size={50} /><Logo p="instagram" size={50} /><Logo p="whatsapp" size={50} /></span>. Do accounts <span className="inline"><Mask seed="@stepkart.sale" size={52} /><Mask seed="@neha_hr_tasks" size={52} /></span> ne same UPI ID di? Dor aapko batata hai.</h2></section>
 

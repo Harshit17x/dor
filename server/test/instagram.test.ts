@@ -8,13 +8,14 @@ import { mayReply } from '../src/ai/agents.ts'
 import type { Brain } from '../src/ai/local.ts'
 import type { Connectors } from '../src/deliver.ts'
 import { instagram, readKeys, type InstagramKeys } from '../src/instagram.ts'
+import { TESTER } from './tester.ts'
 
 const keys: InstagramKeys = { token: 'test-token', accountId: '900', verifyToken: 'hello-meta', secrets: ['other', 'app-secret'] }
 const brain: Brain = { ready: () => true, note: () => '', close() {}, ask: async p => p.system.startsWith('You write') ? 'Okay. How does it work?' : 'none' }
 
 /** Dor with a pretend Instagram on the other side. */
 async function setup({ approve = true, sendFails = false } = {}) {
-  const db = openDb(':memory:'), live: Connectors = new Map(), app = createApp(db, brain, live), sent: { to: string; text: string; auth: string; url: string }[] = []
+  const db = openDb(':memory:'), live: Connectors = new Map(), app = createApp(db, brain, live, { as: TESTER }), sent: { to: string; text: string; auth: string; url: string }[] = []
   const names: Record<string, string> = { '501': 'helper_one', '502': 'stranger' }
   const fetcher = (async (url: string, init: RequestInit) => {
     const auth = (init.headers as Record<string, string>).authorization, path = new URL(url).pathname.replace('/v27.0', '')

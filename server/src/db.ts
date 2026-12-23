@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 export type DB = DatabaseSync
@@ -13,11 +13,12 @@ export function chainHash(prev: string, fields: unknown[]): string {
 }
 
 export function openDb(path: string): DB {
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(path)
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS cases (
       id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, title TEXT NOT NULL, category TEXT NOT NULL,
       background TEXT NOT NULL DEFAULT '', prior_refs TEXT NOT NULL DEFAULT '',
@@ -62,6 +63,11 @@ export function openDb(path: string): DB {
     CREATE TABLE IF NOT EXISTS web_steps (
       id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), at TEXT NOT NULL,
       action TEXT NOT NULL, url TEXT NOT NULL, detail TEXT NOT NULL, photo TEXT);
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, key TEXT NOT NULL UNIQUE, role TEXT NOT NULL, pass TEXT NOT NULL,
+      temp INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), until INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS switches (name TEXT PRIMARY KEY, is_on INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS remarks (
       id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES cases(id), at TEXT NOT NULL, actor TEXT NOT NULL, text TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS exports (
@@ -87,6 +93,8 @@ export function openDb(path: string): DB {
   `)
   // The platform's own id for an account, learned from its first message.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'platform_user_id'").get()) db.exec('ALTER TABLE accounts ADD COLUMN platform_user_id TEXT')
+  // Only this computer's user may read the records.
+  if (path !== ':memory:') for (const f of [path, `${path}-wal`, `${path}-shm`]) if (existsSync(f)) chmodSync(f, 0o600)
   return db
 }
 

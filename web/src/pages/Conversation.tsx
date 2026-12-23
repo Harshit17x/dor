@@ -5,20 +5,21 @@ import { BASIS, CATEGORY, FAMILY, FAMILY_NAME, fmtDay, fmtTime, KIND, plural, sa
 import { bring } from '../motion.ts'
 import { Face } from '../Cast.tsx'
 import { Icon } from '../icons.tsx'
+import { useCan } from '../me.tsx'
 import { Link, usePath } from '../router.tsx'
-import { Split, useShell, wide } from '../Shell.tsx'
+import { MenuButton, Split, useShell, wide } from '../Shell.tsx'
 import { Dialog, Loading, Pattern, Problem, Status, Switch, useAction } from '../ui.tsx'
 
 export function ConversationPage({ id }: { id: number }) {
   const { data: d, error } = useData<ConversationDetail>(`/conversations/${id}`)
   const focus = Number(new URLSearchParams(usePath().split('?')[1]).get('f')) || null
-  if (!d) return error ? <Problem text={error} /> : <Loading />
+  if (!d) return error ? <div className="pane"><MenuButton /><div className="page"><Problem text={error} /></div></div> : <Loading />
   return <View d={d} focus={focus} loadError={error} />
 }
 
 function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | null; loadError: string | null }) {
   const c = d.conversation
-  const { busy, error, act } = useAction()
+  const { busy, error, act } = useAction(), can = useCan()
   const [stopping, setStopping] = useState(false)
   const [scoping, setScoping] = useState(false)
   const control = (action: string) => act(() => api(`/conversations/${c.id}/control`, { method: 'POST', body: { action, consent: agreed } }))
@@ -44,8 +45,8 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
       {tab === 'details' && <>
         {d.ai.summary && <><h3>Ab tak (English record)</h3><p className="group pad">{d.ai.summary}</p></>}
         {open && <><h3>Control</h3><div className="group">
-          <Switch label="Chat chalu" note={c.status === 'active' ? 'Band karein to rukegi' : d.ai.finished ? 'AI ne sab poochh kar chat rok di' : 'Ruki hui hai'} on={c.status === 'active'} disabled={busy} onChange={() => control(c.status === 'active' ? 'pause' : 'resume')} />
-          <Switch label="AI replies" note={c.control !== 'ai' ? 'Aap reply kar rahe hain' : o && !o.model.ready ? 'Model install nahi hai' : d.ai.blocked ? say(d.ai.blocked) : 'Band karke khud likhein'} on={c.control === 'ai'} disabled={busy} onChange={() => control(c.control === 'ai' ? 'takeover' : 'release')} /></div></>}
+          <Switch label="Chat chalu" note={c.status === 'active' ? 'Band karein to rukegi' : d.ai.finished ? 'AI ne sab poochh kar chat rok di' : 'Ruki hui hai'} on={c.status === 'active'} disabled={busy || !can} onChange={() => control(c.status === 'active' ? 'pause' : 'resume')} />
+          <Switch label="AI replies" note={c.control !== 'ai' ? 'Aap reply kar rahe hain' : o && !o.model.ready ? 'Model install nahi hai' : d.ai.blocked ? say(d.ai.blocked) : 'Band karke khud likhein'} on={c.control === 'ai'} disabled={busy || !can} onChange={() => control(c.control === 'ai' ? 'takeover' : 'release')} /></div></>}
         {!d.findings.length && <p className="quiet">Suspect jo phone number, UPI ID, website ya naam dega, wo yahan dikhega.</p>}
         {d.contradictions.map(k => <p className="conflict" key={k.kind}><b>{KIND[k.kind]} ke do alag jawab:</b> {k.findings.map(f => f.correctedValue ?? f.value).join(', ')}</p>)}
         {(['money', 'contact', 'identity'] as Family[]).map(fam => { const list = d.findings.filter(f => FAMILY[f.kind] === fam); return list.length > 0 && <section key={fam}><h3>{FAMILY_NAME[fam]}</h3><div className="group">{list.map(f => <Card key={f.id} f={f} matches={matchesOf.get(f.id) ?? []} hot={hot === f.id} setHot={setHot} show={() => { setHot(f.id); show(`w${f.id}`) }} />)}</div></section> })}</>}
@@ -55,19 +56,19 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
       {tab === 'limits' && <><h3>Kya pata karna hai</h3><p className="group pad">{c.scope.objective}</p>
         <h3>Kitne reply gaye</h3><div className="group pad"><p className="between"><span>{c.scope.maxReplies} mein se {c.repliesUsed}</span><small>{fmtDay(c.scope.expiresAt)} ko band</small></p><div className="meter" role="meter" aria-valuemin={0} aria-valuemax={c.scope.maxReplies} aria-valuenow={c.repliesUsed} aria-label="AI replies used"><i className="main" style={{ width: `${Math.min(100, c.repliesUsed / c.scope.maxReplies * 100)}%` }} /></div></div>
         {c.scope.topics.length > 0 && <><h3>In baaton ki ijazat hai</h3><ul className="group pad plain">{c.scope.topics.map(t => <li key={t}>{t}</li>)}</ul></>}
-        {!ended && <div className="col"><button className="btn" onClick={() => setScoping(true)}>Limits badlein</button>{open && <button className="btn danger" disabled={busy} onClick={() => setStopping(true)}>Chat band karein</button>}</div>}</>}
+        {!ended && can && <div className="col"><button className="btn" onClick={() => setScoping(true)}>Limits badlein</button>{open && <button className="btn danger" disabled={busy} onClick={() => setStopping(true)}>Chat band karein</button>}</div>}</>}
     </div></>
   return (
     <Split name={c.account.handle} face={s => <Face a={c.account} size={s} />} note={<p><Status s={c.status} /><Link to={`/cases/${c.caseId}`}>{c.caseTitle}</Link></p>}
       end={<Link to={`/accounts/${c.accountId}`} className="circle" aria-label="Account ki profile" title="Account ki profile"><Icon name="user" size={19} /></Link>} side={side}>
       {d.messages.length ? <Messages d={d} focus={focus} hot={hot} pick={id => { setTab('details'); setHot(id); setPanel(true); setTimeout(() => bring(document.getElementById(`f${id}`)), 60) }} />
-        : c.status === 'awaiting_approval' ? <div className="empty small"><h2>Ye chat shuru karein?</h2><p>{c.scope.objective}</p><p className="quiet">Zyada se zyada {c.scope.maxReplies} reply, {fmtDay(c.scope.expiresAt)} tak. {c.simulated ? 'Aapke approve karne se pehle kuch nahi jaata.' : c.account.platform === 'web' ? 'Approve karte hi browser ye website kholega.' : 'Pehla message wo bhejenge, Dor sirf jawab dega.'}</p>{!c.simulated && <label className="check"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />{c.account.platform === 'web' ? 'Ye test website hai, ya iske liye likhit ijazat hai' : 'Ye test account hai, ya is insaan ne hissa lene ki haan ki hai'}</label>}<button className="btn primary big" disabled={busy || (!c.simulated && !agreed)} onClick={() => control('approve')}>Chat approve karein</button></div>
+        : c.status === 'awaiting_approval' ? <div className="empty small"><h2>{can ? 'Ye chat shuru karein?' : 'Approval baaki hai'}</h2><p>{c.scope.objective}</p><p className="quiet">Zyada se zyada {c.scope.maxReplies} reply, {fmtDay(c.scope.expiresAt)} tak. {c.simulated ? 'Aapke approve karne se pehle kuch nahi jaata.' : c.account.platform === 'web' ? 'Approve karte hi browser ye website kholega.' : 'Pehla message wo bhejenge, Dor sirf jawab dega.'}</p>{!c.simulated && can && <label className="check"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />{c.account.platform === 'web' ? 'Ye test website hai, ya iske liye likhit ijazat hai' : 'Ye test account hai, ya is insaan ne hissa lene ki haan ki hai'}</label>}{can && <button className="btn primary big" disabled={busy || (!c.simulated && !agreed)} onClick={() => control('approve')}>Chat approve karein</button>}</div>
           : <div className="empty small"><h2>Abhi koi message nahi</h2><p>{c.simulated || !d.ai.blocked ? 'Message aate hi yahan dikhenge.' : say(d.ai.blocked)}</p></div>}
       {(error || loadError) && <Problem text={(error ?? loadError)!} />}
       {d.ai.held.length > 0 && open && c.control === 'ai' && <p className="held" role="status"><Icon name="shield" size={18} /><span><b>AI ka reply roka gaya.</b> Wajah: it {list(d.ai.held)}. Khud jawab dene ke liye "AI replies" band karein.</span></p>}
-      {c.status === 'active' && c.account.platform === 'web' && !c.simulated && (d.ai.browsing ? <p className="held" role="status"><Icon name="web" size={18} /><span>Browser website dekh raha hai: {d.web.at(-1)?.detail ?? 'khul rahi hai'}</span></p> : d.ai.blocked && <p className="held" role="status"><Icon name="web" size={18} /><span><b>{say(d.ai.blocked)}</b> {d.web.at(-1)?.action === 'stopped' && d.web.at(-1)!.detail} <button className="btn small" disabled={busy} onClick={() => act(() => api(`/conversations/${c.id}/visit`, { method: 'POST' }))}>Website kholein</button></span></p>)}
+      {c.status === 'active' && c.account.platform === 'web' && !c.simulated && (d.ai.browsing ? <p className="held" role="status"><Icon name="web" size={18} /><span>Browser website dekh raha hai: {d.web.at(-1)?.detail ?? 'khul rahi hai'}</span></p> : d.ai.blocked && <p className="held" role="status"><Icon name="web" size={18} /><span><b>{say(d.ai.blocked)}</b> {d.web.at(-1)?.action === 'stopped' && d.web.at(-1)!.detail} {can && <button className="btn small" disabled={busy} onClick={() => act(() => api(`/conversations/${c.id}/visit`, { method: 'POST' }))}>Website kholein</button>}</span></p>)}
       {d.ai.problem && open && <Problem text={`AI reply nahi kar paya. ${d.ai.problem}`} />}
-      {open && <Composer d={d} ready={!!o?.model.ready} />}
+      {open && can && <Composer d={d} ready={!!o?.model.ready} />}
       {stopping && <Dialog title="Ye chat band karein?" onClose={() => setStopping(false)}><p>Iske baad koi reply nahi jayega aur chat dobara shuru nahi hogi. Messages save rahenge.</p><div className="row-end"><button className="btn" onClick={() => setStopping(false)}>Chalne dein</button><button className="btn danger" disabled={busy} onClick={async () => { await control('stop'); setStopping(false) }}>Chat band karein</button></div></Dialog>}
       {scoping && <ScopeDialog id={c.id} scope={c.scope} onClose={() => setScoping(false)} />}
     </Split>
@@ -76,7 +77,7 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
 
 /** What the controlled browser did, step by step, with a picture of the page at that moment. */
 function Website({ d, busy, open }: { d: ConversationDetail; busy: boolean; open: () => void }) {
-  return <><div className="between"><h3>Browser ne kya kiya</h3>{d.conversation.status === 'active' && !d.ai.browsing && <button className="btn small" disabled={busy} onClick={open}>{d.web.length ? 'Dobara kholein' : 'Website kholein'}</button>}</div>
+  return <><div className="between"><h3>Browser ne kya kiya</h3>{useCan() && d.conversation.status === 'active' && !d.ai.browsing && <button className="btn small" disabled={busy} onClick={open}>{d.web.length ? 'Dobara kholein' : 'Website kholein'}</button>}</div>
     {!d.web.length && <p className="quiet">Abhi website kholi nahi gayi.</p>}
     <ol className="websteps">{d.web.map(w => <li key={w.id} className={w.action}><p>{w.detail}</p><small>{fmtTime(w.at)}, <span className="mono">{w.url.replace(/^https?:\/\//, '')}</span></small>{w.photo && <a href={`/api/photos/${w.photo}`} target="_blank" rel="noreferrer" title={`SHA-256 ${w.photo}`}><img src={`/api/photos/${w.photo}`} alt={`Page ka screenshot: ${w.detail}`} loading="lazy" /></a>}</li>)}</ol></>
 }
@@ -139,7 +140,7 @@ function Messages({ d, focus, hot, pick }: { d: ConversationDetail; focus: numbe
   return (
     <div className="scroll" ref={box} tabIndex={0} aria-label="Messages"><ol className="messages">{d.messages.map(m => {
       const label = fmtDay(m.sentAt), head = label !== day; day = label
-      return <li key={m.id} id={`m${m.id}`} className={m.author}>{head && <div className="day">{label}</div>}<div className="bubble"><p>{marked(m, byMessage.get(m.id) ?? [], hot, pick)}</p><footer title={`SHA-256 ${m.hash}`}>{m.author === 'ai' ? 'AI' : m.author === 'investigator' ? 'Aap' : d.conversation.account.displayName || 'Suspect'}, {fmtTime(m.sentAt)}{m.delivery === 'failed' && ', nahi pahuncha'}</footer></div></li>
+      return <li key={m.id} id={`m${m.id}`} className={m.author}>{head && <div className="day">{label}</div>}<div className="bubble"><p>{marked(m, byMessage.get(m.id) ?? [], hot, pick)}</p><footer title={`SHA-256 ${m.hash}`}>{m.author === 'ai' ? 'AI' : m.author === 'investigator' ? 'Investigator' : d.conversation.account.displayName || 'Suspect'}, {fmtTime(m.sentAt)}{m.delivery === 'failed' && ', nahi pahuncha'}</footer></div></li>
     })}{d.ai.writing && <li className="ai"><div className="bubble typing" role="status" aria-label="AI likh raha hai"><i /><i /><i /></div></li>}</ol></div>
   )
 }
@@ -155,7 +156,7 @@ function marked(m: Message, fs: Finding[], hot: number | null, pick: (id: number
 }
 
 function Card({ f, matches, hot, setHot, show }: { f: Finding; matches: Match[]; hot: boolean; setHot: (n: number | null) => void; show: () => void }) {
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(false), can = useCan()
   const { busy, error, act } = useAction()
   const patch = (body: object) => act(() => api(`/findings/${f.id}`, { method: 'PATCH', body }))
   const others = [...new Set(matches.map(m => (m.a.conversationId === f.conversationId ? m.b : m.a).account.handle))]
@@ -169,10 +170,10 @@ function Card({ f, matches, hot, setHot, show }: { f: Finding; matches: Match[];
         {others.length > 0 && f.verification !== 'rejected' && <Link to={`/matches?m=${matches[0].id}`} className="also" title={others.join(', ')}><Icon name="matches" size={16} />{others.length === 1 ? `${others[0]} ne bhi diya` : `${plural(others.length, 'aur account')} ne bhi diya`}</Link>}
         {error && <Problem text={error} />}
       </div>
-      <span className="acts">
+      {can && <span className="acts">
         <button aria-pressed={f.verification === 'accepted'} aria-label={`Confirm ${f.value}`} title="Sahi hai" disabled={busy} onClick={() => patch({ verification: f.verification === 'accepted' ? 'pending' : 'accepted' })}><Icon name="check" size={17} /></button>
         <button aria-pressed={f.verification === 'rejected'} aria-label={`Mark ${f.value} as wrong`} title="Galat hai" disabled={busy} onClick={() => patch({ verification: f.verification === 'rejected' ? 'pending' : 'rejected' })}><Icon name="cross" size={17} /></button>
-        <button aria-label={`Correct ${f.value}`} title="Theek karein" onClick={() => setEditing(true)}><Icon name="edit" size={17} /></button></span>
+        <button aria-label={`Correct ${f.value}`} title="Theek karein" onClick={() => setEditing(true)}><Icon name="edit" size={17} /></button></span>}
     </article>
   )
 }

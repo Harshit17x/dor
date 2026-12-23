@@ -5,6 +5,7 @@ import { Icon } from '../icons.tsx'
 import { FAMILY, KIND, PLATFORM, plural, say } from '../labels.ts'
 import { Logo } from '../Logo.tsx'
 import { Review } from '../Review.tsx'
+import { useCan } from '../me.tsx'
 import { go, Link } from '../router.tsx'
 import { Split, waits } from '../Shell.tsx'
 import { Empty, Loading, Problem } from '../ui.tsx'
@@ -13,6 +14,7 @@ interface Repeat { kind: FindingKind; value: string; matchId: number; accounts: 
 
 /** Dor reports like a colleague would: what happened, who needs you, and one decision at a time. */
 export function Dashboard({ o, error }: { o: Overview | null; error: string | null }) {
+  const can = useCan()
   if (!o) return error ? <Problem text={error} /> : <Loading />
   const review = o.matches.filter(m => m.status === 'pending'), waiting = o.conversations.filter(waits)
   const talked = o.conversations.filter(c => c.messageCount > 0).length
@@ -33,7 +35,7 @@ export function Dashboard({ o, error }: { o: Overview | null; error: string | nu
     <Split name="Dor" face={s => <Mark size={s} />} note={<p>Saari chats ka haal</p>} side={side}>
       <div className="scroll" tabIndex={0} aria-label="Summary">
         {error && <Problem text={error} />}
-        {!o.conversations.length ? <Empty title="Abhi koi case nahi"><p>Case banayein, suspect account jodein, limit set karein aur chat approve karein.</p><Link to="/cases/new" className="btn primary">Naya case</Link></Empty> : <div className="report">
+        {!o.conversations.length ? <Empty title="Abhi koi case nahi"><p>Case banayein, suspect account jodein, limit set karein aur chat approve karein.</p>{can && <Link to="/cases/new" className="btn primary">Naya case</Link>}</Empty> : <div className="report">
           <p className="day">Test data hai, accounts banaye hue hain. {say(o.model.note)}</p>
           <p className="say-it">Ab tak {plural(talked, 'suspect account')} se chat hui, aur <b>{plural(o.counts.findings, 'detail')}</b> mili.{list.length > 0 && <> Inmein se {list.length} ek se zyada accounts ne di.</>}</p>
           <div className="say-it table"><table><thead><tr><th>Account</th><th>Kya mila</th><th>Aapka kaam</th></tr></thead><tbody>{o.conversations.map(c => (

@@ -68,6 +68,11 @@ export interface AiState {
   /** On a live platform: why nothing can be sent right now. */
   blocked: string | null
 }
+/** A viewer only reads. An investigator also works on cases. An admin also manages people, keys and outside connections. */
+export type Role = 'admin' | 'investigator' | 'viewer'
+export interface User { id: number; name: string; role: Role; /** Still using the password an admin chose. */ temp: boolean; off: boolean; at: string }
+export interface Me { user: User | null; /** Nobody has been added yet. */ setup: boolean; needsCode: boolean }
+export interface Outside { live: boolean; web: boolean; problem: string; platforms: { platform: Platform; from: 'saved' | 'env' | null; keys: { name: string; set: boolean; optional: boolean }[] }[] }
 export interface Remark { id: number; at: string; actor: string; text: string }
 export type ExportKind = 'bundle' | 'pdf' | 'xlsx' | 'csv'
 export interface ExportRecord { id: number; caseId: number; at: string; actor: string; kind: ExportKind; name: string; sha256: string; bytes: number }

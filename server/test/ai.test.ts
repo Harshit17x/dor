@@ -10,6 +10,7 @@ import { allowed, language, plan, readClaims, readReply, type Prompt } from '../
 import { makeSuspect } from '../src/ai/suspect.ts'
 import { standard } from '../src/ai/standard.ts'
 import type { Lang } from '../src/ai/scripts.ts'
+import { TESTER } from './tester.ts'
 
 const ALL = allowed({ topics: [] }), scope = { objective: 'Find where money goes', maxReplies: 5, expiresAt: '2099-01-01T00:00:00Z', topics: [] as string[] }
 const check = (reply: string, lang: Lang = 'English', more = {}) => guard({ reply, lang, topics: ALL, theirs: ['Pay raj@testupi please'], ours: [], ...more })
@@ -136,7 +137,7 @@ test('practice stops at the reply limit and is refused outside running test chat
   const c = chat({ maxReplies: 3 })
   await createAgents(c.db, { ...fake([]), ask: async p => p.system.startsWith('You write') ? obey(p) : 'none' }, () => {}).practice(c.id, 10, 5)
   assert.equal(c.ours().length, 3)
-  const app = createApp(chat({}, true, false).db, fake(['x']))
+  const app = createApp(chat({}, true, false).db, fake(['x']), undefined, { as: TESTER })
   const r = await app.request('/api/conversations/1/practice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
   assert.equal(r.status, 409)
 })

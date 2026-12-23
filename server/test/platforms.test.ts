@@ -10,11 +10,12 @@ import type { Connectors } from '../src/deliver.ts'
 import { platforms, type Keys } from '../src/platforms.ts'
 import { telegram } from '../src/telegram.ts'
 import { x } from '../src/x.ts'
+import { TESTER } from './tester.ts'
 
 const brain: Brain = { ready: () => true, note: () => '', close() {}, ask: async p => p.system.startsWith('You write') ? 'Okay. How does it work?' : 'none' }
 const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(r => i % 5 ? setImmediate(r) : setTimeout(r, 1)) }
 function world(platform: Platform, handle: string) {
-  const db = openDb(':memory:'), live: Connectors = new Map(), app = createApp(db, brain, live)
+  const db = openDb(':memory:'), live: Connectors = new Map(), app = createApp(db, brain, live, { as: TESTER })
   const c = s.createCase(db, { ref: 'P', title: 'P', category: 'loan', accounts: [{ platform, handle }], scope: { objective: 'x', maxReplies: 5, expiresAt: '2099-01-01T00:00:00Z', topics: [] }, isTest: false }, 't')
   const id = s.getCase(db, c).conversations[0].id
   s.control(db, id, 'approve', 't', undefined, true)
@@ -44,7 +45,7 @@ test('Telegram: a message is saved, answered once, and confirmed to Telegram onl
   await w.say({ text: 'Need a loan today?' })
   assert.deepEqual(w.texts().slice(1), ['suspect/received: Need a loan today?', 'ai/sent: Okay. How does it work?'])
   assert.deepEqual(w.sent.map(m => m.chat_id), [77]); await w.t.poll(); assert.deepEqual(w.asked, [0, 11, 12]); assert.equal(w.sent.length, 1)
-  assert.equal(s.provenLive(w.db, 'telegram'), true); assert.equal(s.verifyRecords(w.db).ok, true)
+  assert.equal(s.provenLive(w.db, 'telegram'), 'yes'); assert.equal(s.verifyRecords(w.db).ok, true)
 })
 test('Telegram: strangers, groups and bots are never saved or answered', async () => {
   const w = await tg()
@@ -106,5 +107,5 @@ test('X: messages are read oldest first, ours are skipped, and a reply goes to t
 })
 test('a platform opens only with all its keys', () => {
   const w = world('telegram', '@x'), p = platforms(w.db, w.live, () => {}, () => {}, (async () => Response.json({})) as unknown as typeof fetch)
-  p.openAll({ TELEGRAM_BOT_TOKEN: ' ', WHATSAPP_ACCESS_TOKEN: 'only one' }); assert.equal(w.live.size, 0)
+  p.open('telegram', { TELEGRAM_BOT_TOKEN: ' ' }); p.open('whatsapp', { WHATSAPP_ACCESS_TOKEN: 'only one' }); assert.equal(w.live.size, 0)
 })

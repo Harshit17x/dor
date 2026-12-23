@@ -5,15 +5,16 @@ import { ago, CATEGORY, fmtDay, fmtFull, PLATFORM, plural } from '../labels.ts'
 import { Face } from '../Cast.tsx'
 import { Icon } from '../icons.tsx'
 import { Logo } from '../Logo.tsx'
+import { useCan } from '../me.tsx'
 import { go, Link } from '../router.tsx'
 import { Empty, Loading, On, Problem, Status, TestTag, useAction } from '../ui.tsx'
 
 export function Cases() {
-  const { data, error } = useData<CaseSummary[]>('/cases')
+  const { data, error } = useData<CaseSummary[]>('/cases'), can = useCan()
   if (!data) return error ? <Problem text={error} /> : <Loading />
   return (
     <>
-      <header className="page-head"><div><h1>Cases</h1><p>Har complaint ka ek case. Usmein suspect accounts aur aapki set ki hui limits hoti hain.</p></div><Link to="/cases/new" className="btn primary">Naya case</Link></header>
+      <header className="page-head"><div><h1>Cases</h1><p>Har complaint ka ek case. Usmein suspect accounts aur aapki set ki hui limits hoti hain.</p></div>{can && <Link to="/cases/new" className="btn primary">Naya case</Link>}</header>
       {!data.length && <Empty title="Abhi koi case nahi"><p>Suspect account jodne ke liye case banayein.</p></Empty>}
       <ul className="case-grid">{data.map(c => (
         <li key={c.id}><Link to={`/cases/${c.id}`} className="case-card">
@@ -45,18 +46,18 @@ export function CasePage({ id }: { id: number }) {
 const MAKE: [ExportKind, string, string][] = [['bundle', 'Poora saboot pack', 'ZIP: asli chat, report, tables aur activity log alag folders mein'], ['pdf', 'Report', 'PDF: padhne aur print karne ke liye'], ['xlsx', 'Sab tables', 'Excel: details, links, messages aur log'], ['csv', 'Sirf details', 'CSV: phone number, UPI ID, website aur naam']]
 const size = (n: number) => n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1000)} KB`
 function Files({ id, list }: { id: number; list: ExportRecord[] }) {
-  const { busy, error, act } = useAction(), [making, setMaking] = useState<ExportKind | null>(null)
+  const can = useCan(), { busy, error, act } = useAction(), [making, setMaking] = useState<ExportKind | null>(null)
   const make = (kind: ExportKind) => act(async () => { setMaking(kind); try { const e = await api<ExportRecord>(`/cases/${id}/exports`, { method: 'POST', body: { kind } }); location.assign(`/api/exports/${e.id}`) } finally { setMaking(null) } })
-  return <section className="files"><h2 className="loose">Report aur files</h2>
-    <div className="group">{MAKE.map(([k, name, note]) => <button key={k} className="item" disabled={busy} onClick={() => make(k)}><span><b>{name}</b><small>{making === k ? 'Ban raha hai...' : note}</small></span><Icon name="down" /></button>)}</div>
+  return can || list.length ? <section className="files"><h2 className="loose">Report aur files</h2>
+    {can && <div className="group">{MAKE.map(([k, name, note]) => <button key={k} className="item" disabled={busy} onClick={() => make(k)}><span><b>{name}</b><small>{making === k ? 'Ban raha hai...' : note}</small></span><Icon name="save" /></button>)}</div>}
     {error && <Problem text={error} />}
-    {list.length > 0 && <><h3>Pehle bani files</h3><ul className="made">{list.map(e => <li key={e.id}><a href={`/api/exports/${e.id}`}>{e.name}</a><small>{fmtFull(e.at)}, {size(e.bytes)}, {e.actor}</small><code title="SHA-256">{e.sha256}</code></li>)}</ul></>}</section>
+    {list.length > 0 && <><h3>Pehle bani files</h3><ul className="made">{list.map(e => <li key={e.id}><a href={`/api/exports/${e.id}`}>{e.name}</a><small>{fmtFull(e.at)}, {size(e.bytes)}, {e.actor}</small><code title="SHA-256">{e.sha256}</code></li>)}</ul></>}</section> : null
 }
 function Remarks({ id, list }: { id: number; list: CaseDetail['remarks'] }) {
-  const { busy, error, act } = useAction(), [text, setText] = useState('')
-  return <><h2 className="loose">Aapke remarks</h2>{list.length > 0 && <ul className="made">{list.map(r => <li key={r.id}><p>{r.text}</p><small>{r.actor}, {fmtFull(r.at)}</small></li>)}</ul>}
-    <form onSubmit={e => { e.preventDefault(); void act(() => api(`/cases/${id}/remarks`, { method: 'POST', body: { text } })).then(ok => { if (ok) setText('') }) }}><textarea aria-label="Naya remark" rows={3} value={text} onChange={e => setText(e.target.value)} placeholder="Jo aapne dekha ya aage karna hai" /><button className="btn small" disabled={busy || !text.trim()}>Remark jodein</button></form>
-    <p className="quiet">Remark baad mein badla ya hataya nahi ja sakta. Report mein aata hai.</p>{error && <Problem text={error} />}</>
+  const can = useCan(), { busy, error, act } = useAction(), [text, setText] = useState('')
+  return <><h2 className="loose">Remarks</h2>{list.length > 0 && <ul className="made">{list.map(r => <li key={r.id}><p>{r.text}</p><small>{r.actor}, {fmtFull(r.at)}</small></li>)}</ul>}{!can && !list.length && <p className="quiet">Abhi koi remark nahi.</p>}
+    {can && <><form className="remark" onSubmit={e => { e.preventDefault(); void act(() => api(`/cases/${id}/remarks`, { method: 'POST', body: { text } })).then(ok => { if (ok) setText('') }) }}><textarea aria-label="Naya remark" rows={3} value={text} onChange={e => setText(e.target.value)} placeholder="Jo aapne dekha ya aage karna hai" /><button className="btn small" disabled={busy || !text.trim()}>Remark jodein</button></form>
+    <p className="quiet">Remark baad mein badla ya hataya nahi ja sakta. Report mein aata hai.</p></>}{error && <Problem text={error} />}</>
 }
 
 interface Row { platform: Platform; handle: string }

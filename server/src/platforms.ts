@@ -41,5 +41,5 @@ export function platforms(db: DB, live: Connectors, heard: (id: number) => void,
     // Those that ask for messages check their keys first. The others are checked here.
     if (link.start) link.start(); else void link.check().then(changed)
   }
-  return { door, open, openAll: (keys: Keys) => { for (const p of Object.keys(OPEN) as Platform[]) open(p, keys) }, close: () => links.forEach(l => l.stop?.()) }
+  return { door, open, close: () => links.forEach(l => l.stop?.()) }
 }

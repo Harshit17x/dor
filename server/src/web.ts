@@ -97,7 +97,7 @@ export function websites(db: DB, heard: (id: number) => void, changed: () => voi
   const visits = new Map<number, Visit>(), busy = new Set<number>()
   const get = async () => { if (browser && !(await browser.catch(() => null))?.alive()) browser = null; return browser ??= openBrowser() }
   /** Checked before every single action, so pausing a chat stops the browser at once. */
-  const may = (id: number) => { const c = store.getConversation(db, id); if (c.status !== 'active') throw new Stop('The chat is not running.'); if (Date.parse(c.scope.expiresAt) < Date.now()) throw new Stop('The approval period has ended.') }
+  const may = (id: number) => { if (store.isOff(db, 'web')) throw new Stop('An admin has switched website visits off.'); const c = store.getConversation(db, id); if (c.status !== 'active') throw new Stop('The chat is not running.'); if (Date.parse(c.scope.expiresAt) < Date.now()) throw new Stop('The approval period has ended.') }
   async function step(id: number, v: Visit, action: Parameters<typeof store.webStep>[2], detail: string, photo = true) {
     let name: string | null = null
     if (photo && dir) try { const b = await v.tab.photo(); name = createHash('sha256').update(b).digest('hex'); mkdirSync(dir, { recursive: true, mode: 0o700 }); const f = join(dir, name + '.jpg'); if (!existsSync(f)) writeFileSync(f, b, { mode: 0o600 }) } catch { name = null }
@@ -211,10 +211,11 @@ export function websites(db: DB, heard: (id: number) => void, changed: () => voi
   }
   return {
     connector, close, ready: () => !!chrome(), busy: id => busy.has(id),
-    end() { for (const id of [...visits.keys()]) close(id); void browser?.then(b => b.close(), () => {}) },
+    end() { for (const id of [...visits.keys()]) close(id, 'Website visits were stopped.'); void browser?.then(b => b.close(), () => {}) },
     async visit(id) {
       const c = store.getConversation(db, id), a = store.websiteOf(db, id)
       if (!a) throw new store.Refused('This chat is not about a website.')
+      if (store.isOff(db, 'web')) throw new store.Refused('An admin has switched website visits off.')
       if (c.simulated) throw new store.Refused('This website is made up, so it cannot be opened.')
       if (c.status !== 'active') throw new store.Refused('Approve or resume the chat first.')
       const site = siteOf(a)

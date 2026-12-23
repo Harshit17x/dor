@@ -4,6 +4,7 @@ import { openDb } from '../src/db.ts'
 import { extract, normalizePhone } from '../src/extract.ts'
 import * as s from '../src/store.ts'
 import { createApp } from '../src/app.ts'
+import { TESTER } from './tester.ts'
 
 const scope = { objective: 'Test', maxReplies: 5, expiresAt: '2099-01-01T00:00:00Z', topics: [] }
 function setup() {
@@ -98,7 +99,7 @@ test('the same platform message is recorded once', () => {
   assert.equal(s.recordMessage(db, a, m), s.recordMessage(db, a, m)); assert.equal(s.getDetail(db, a).messages.length, 1)
 })
 test('the API needs takeover before a manual reply, and JSON for writes', async () => {
-  const { db, a } = setup(); const app = createApp(db)
+  const { db, a } = setup(); const app = createApp(db, undefined, undefined, { as: TESTER })
   const post = (p: string, b: unknown, type = 'application/json') => app.request(p, { method: 'POST', headers: { 'content-type': type }, body: JSON.stringify(b) })
   assert.equal((await post(`/api/conversations/${a}/control`, { action: 'approve' }, 'text/plain')).status, 415)
   await post(`/api/conversations/${a}/control`, { action: 'approve' })
@@ -108,7 +109,7 @@ test('the API needs takeover before a manual reply, and JSON for writes', async 
   assert.equal((await app.request('/api/conversations/999')).status, 404)
 })
 test('the API refuses malformed input with a clear 400', async () => {
-  const { db, a } = setup(); const app = createApp(db)
+  const { db, a } = setup(); const app = createApp(db, undefined, undefined, { as: TESTER })
   const send = (p: string, b: unknown, method = 'POST') => app.request(p, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })
   const good = { ref: 'N1', title: 'N', category: 'loan', accounts: [{ platform: 'x', handle: '@a' }], scope }
   for (const b of [null, [], { ...good, category: 'zzz' }, { ...good, accounts: [{ platform: 'fax', handle: '1' }] }, { ...good, accounts: 'x' }, { ...good, ref: 5 }, { ...good, scope: null }, { ...good, scope: { ...scope, maxReplies: 0 } }])
