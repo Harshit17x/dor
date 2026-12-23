@@ -1,16 +1,55 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { EventEmitter } from 'node:events'
+import type { Scope, Verification } from '../../shared/types.ts'
 import type { DB } from './db.ts'
 import * as store from './store.ts'
 
 const ACTOR = 'investigator' // Named sign-in arrives with Phase 7.
+const PLATFORMS = ['telegram', 'instagram', 'whatsapp', 'messenger', 'x', 'web']
+const CATEGORIES = ['investment', 'employment', 'task', 'ecommerce', 'customer_care', 'loan', 'other']
+
+type Body = Record<string, unknown>
+const bad = (m: string) => new store.Refused(m, 400)
+async function body(c: Context): Promise<Body> {
+  const b: unknown = await c.req.json()
+  if (!b || typeof b !== 'object' || Array.isArray(b)) throw bad('The request must be a JSON object.')
+  return b as Body
+}
+function text(b: Body, key: string, max = 4000): string {
+  const v = b[key] ?? ''
+  if (typeof v !== 'string') throw bad(`"${key}" must be text.`)
+  if (v.length > max) throw bad(`"${key}" is too long.`)
+  return v
+}
+const optional = (b: Body, key: string) => b[key] === undefined || b[key] === null ? undefined : text(b, key)
+function oneOf<T extends string>(b: Body, key: string, list: readonly string[]): T {
+  if (!list.includes(b[key] as string)) throw bad(`"${key}" is not one of the allowed values.`)
+  return b[key] as T
+}
+function readScope(v: unknown): Scope {
+  if (!v || typeof v !== 'object') throw bad('A scope is needed.')
+  const b = v as Body, topics = b.topics ?? []
+  if (!Array.isArray(topics) || topics.length > 30 || topics.some(t => typeof t !== 'string')) throw bad('Topics must be a list of text.')
+  return { objective: text(b, 'objective'), maxReplies: Number(b.maxReplies), expiresAt: text(b, 'expiresAt'), topics }
+}
+function readCase(b: Body): store.NewCase {
+  if (!Array.isArray(b.accounts) || b.accounts.length > 50) throw bad('Add between 1 and 50 accounts.')
+  return {
+    ref: text(b, 'ref', 100), title: text(b, 'title', 200), category: oneOf(b, 'category', CATEGORIES), background: text(b, 'background', 20000),
+    priorRefs: text(b, 'priorRefs'), isTest: b.isTest === true, scope: readScope(b.scope),
+    accounts: b.accounts.map((a: unknown) => {
+      if (!a || typeof a !== 'object') throw bad('Each account needs a platform and a handle.')
+      return { platform: oneOf(a as Body, 'platform', PLATFORMS), handle: text(a as Body, 'handle', 300), displayName: text(a as Body, 'displayName', 200) }
+    }),
+  }
+}
 
 export function createApp(db: DB) {
   const app = new Hono()
   const bus = new EventEmitter().setMaxListeners(0)
   const changed = () => bus.emit('change')
-  const id = (c: any) => {
+  const id = (c: Context) => {
     const n = Number(c.req.param('id'))
     if (!Number.isInteger(n)) throw new store.Refused('Bad id.', 400)
     return n
@@ -32,49 +71,47 @@ export function createApp(db: DB) {
   app.get('/api/cases', c => c.json(store.listCases(db)))
   app.get('/api/cases/:id', c => c.json(store.getCase(db, id(c))))
   app.post('/api/cases', async c => {
-    const b = await c.req.json()
-    const caseId = store.createCase(db, b, ACTOR); changed()
+    const caseId = store.createCase(db, readCase(await body(c)), ACTOR); changed()
     return c.json({ id: caseId }, 201)
   })
   app.get('/api/conversations/:id', c => c.json(store.getDetail(db, id(c))))
   app.post('/api/conversations/:id/control', async c => {
-    const { action } = await c.req.json()
-    if (!['approve', 'pause', 'resume', 'takeover', 'release', 'stop'].includes(action)) throw new store.Refused('Unknown action.', 400)
+    const action = oneOf<store.Control>(await body(c), 'action', ['approve', 'pause', 'resume', 'takeover', 'release', 'stop'])
     store.control(db, id(c), action, ACTOR); changed()
     return c.json(store.getDetail(db, id(c)))
   })
   app.post('/api/conversations/:id/scope', async c => {
-    store.setScope(db, id(c), await c.req.json(), ACTOR); changed()
+    store.setScope(db, id(c), readScope(await body(c)), ACTOR); changed()
     return c.json(store.getDetail(db, id(c)))
   })
   app.post('/api/conversations/:id/messages', async c => {
-    const { text, as } = await c.req.json()
-    if (typeof text !== 'string') throw new store.Refused('The message is empty.', 400)
+    const b = await body(c), message = text(b, 'text')
     const conv = store.getConversation(db, id(c))
-    if (as === 'suspect') {
+    if (b.as === 'suspect') {
       if (!conv.simulated) throw new store.Refused('Test messages can only be added to test conversations.')
       if (conv.status !== 'active' && conv.status !== 'paused') throw new store.Refused('This conversation is not open.')
-      store.recordMessage(db, conv.id, { author: 'suspect', text, delivery: 'received' })
+      store.recordMessage(db, conv.id, { author: 'suspect', text: message, delivery: 'received' })
     } else {
       if (conv.control !== 'investigator' || conv.status !== 'active') throw new store.Refused('Take over the conversation before replying yourself.')
       if (!conv.simulated) throw new store.Refused('This platform is not connected yet, so the reply was not sent.')
-      store.recordMessage(db, conv.id, { author: 'investigator', text, delivery: 'simulated' })
+      store.recordMessage(db, conv.id, { author: 'investigator', text: message, delivery: 'simulated' })
     }
     changed()
     return c.json(store.getDetail(db, conv.id), 201)
   })
   const VERDICTS = ['pending', 'accepted', 'rejected']
   app.patch('/api/findings/:id', async c => {
-    const b = await c.req.json()
-    if (b.verification !== undefined && !VERDICTS.includes(b.verification)) throw new store.Refused('Unknown decision.', 400)
-    store.reviewFinding(db, id(c), b, ACTOR); changed()
+    const b = await body(c)
+    store.reviewFinding(db, id(c), {
+      verification: b.verification === undefined ? undefined : oneOf<Verification>(b, 'verification', VERDICTS),
+      correctedValue: optional(b, 'correctedValue'), note: optional(b, 'note'),
+    }, ACTOR); changed()
     return c.json({ ok: true })
   })
   app.get('/api/matches', c => c.json(store.listMatches(db)))
   app.patch('/api/matches/:id', async c => {
-    const b = await c.req.json()
-    if (!VERDICTS.includes(b.status)) throw new store.Refused('Unknown decision.', 400)
-    store.reviewMatch(db, id(c), b.status, b.note ?? null, ACTOR); changed()
+    const b = await body(c)
+    store.reviewMatch(db, id(c), oneOf<Verification>(b, 'status', VERDICTS), optional(b, 'note') ?? null, ACTOR); changed()
     return c.json({ ok: true })
   })
   app.get('/api/accounts/:id', c => c.json(store.getAccount(db, id(c))))

@@ -13,12 +13,12 @@ Each phase ends with something that runs, passing tests and a local commit.
 | Web | React, Vite, plain CSS tokens | Full control of the look; no template |
 | Live updates | Server-sent events | Simple and one-directional |
 
-## Phase 1: Core and evidence record
+## Phase 1: Core and evidence record (done)
 Cases, accounts, approved scope, conversations. Append-only messages and audit log, each chained
 by SHA-256. Rule-based extraction with exact text positions, matching, fraud signals.
 **Done when** tests prove tampering is detected and a shared UPI ID links two conversations.
 
-## Phase 2: Interface
+## Phase 2: Interface (done)
 Overview, conversation with evidence threads, cases, matches, account profile, connections, audit.
 Light and dark themes with an animated change. Test data is labelled as test data everywhere.
 **Done when** every control works against the real server in both themes.

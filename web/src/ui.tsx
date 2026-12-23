@@ -1,0 +1,55 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ConversationStatus, FraudSuggestion, Message, Platform } from '../../shared/types.ts'
+import { CATEGORY, PLATFORM, STATUS } from './labels.ts'
+import { Icon } from './icons.tsx'
+
+export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><h2>{title}</h2>{children}</div>
+export const Loading = () => <div className="loading" role="status"><svg viewBox="0 0 120 20" width="120" height="20" aria-hidden="true"><path d="M2 10c15-14 25 14 40 0s25 14 40 0 25 14 36 0" /></svg><span className="sr">Loading</span></div>
+export const Problem = ({ text }: { text: string }) => <p className="problem" role="alert">{text}</p>
+export const Status = ({ s }: { s: ConversationStatus }) => <span className={`status ${s}`}><i />{STATUS[s]}</span>
+export const On = ({ p }: { p: Platform }) => <span className="on"><Icon name={p} size={15} />{PLATFORM[p]}</span>
+export const TestTag = () => <span className="test-tag">Test data</span>
+
+/** Original words with the found part marked. */
+export function Quote({ text, start, end, className = '' }: { text: string; start: number; end: number; className?: string }) {
+  return <q className={className}>{text.slice(0, start)}<mark>{text.slice(start, end)}</mark>{text.slice(end)}</q>
+}
+
+/** Runs an action once at a time and keeps its error to show beside the control. */
+export function useAction() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const lock = useRef(false)
+  const act = async (fn: () => Promise<unknown>) => {
+    if (lock.current) return false
+    lock.current = true; setBusy(true); setError(null)
+    try { await fn(); return true } catch (e) { setError((e as Error).message); return false } finally { lock.current = false; setBusy(false) }
+  }
+  return { busy, error, act }
+}
+
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => { const d = ref.current!; d.showModal(); return () => d.close() }, [])
+  return <dialog ref={ref} onCancel={e => { e.preventDefault(); onClose() }} onClick={e => { if (e.target === ref.current) onClose() }} aria-label={title}><div className="dialog-body"><h2>{title}</h2>{children}</div></dialog>
+}
+
+export function Pattern({ list, messages, onPick }: { list: FraudSuggestion[]; messages?: Message[]; onPick?: (id: number) => void }) {
+  if (!list.length) return <p className="quiet">No fraud pattern has shown up in the messages so far.</p>
+  const main = list.find(l => l.category !== 'other')
+  return (
+    <div className="pattern">
+      <p>{main ? <>Looks like <strong>{CATEGORY[main.category].toLowerCase()}</strong>. This is a suggestion for you to check.</> : 'Only general pressure tactics so far.'}</p>
+      <ul>{list.map(s => (
+        <li key={s.category}>
+          <div className="pattern-row"><span>{CATEGORY[s.category]}</span><span>{s.signals.length}</span></div>
+          <div className="bar"><i style={{ width: `${s.share * 100}%` }} className={s === main ? 'main' : ''} /></div>
+          {[...new Map(s.signals.map(x => [x.label, x])).values()].map(x => {
+            const m = messages?.find(k => k.id === x.messageId)
+            return <button key={x.id} className="reason" disabled={!onPick} onClick={() => onPick?.(x.messageId)}>{x.label}{m && <em>“{m.text.slice(x.start, x.end)}”</em>}</button>
+          })}
+        </li>))}
+      </ul>
+    </div>
+  )
+}

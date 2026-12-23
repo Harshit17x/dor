@@ -107,3 +107,15 @@ test('the API needs takeover before a manual reply, and JSON for writes', async 
   assert.equal((await post(`/api/conversations/${a}/messages`, { text: 'hi' })).status, 201)
   assert.equal((await app.request('/api/conversations/999')).status, 404)
 })
+test('the API refuses malformed input with a clear 400', async () => {
+  const { db, a } = setup(); const app = createApp(db)
+  const send = (p: string, b: unknown, method = 'POST') => app.request(p, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })
+  const good = { ref: 'N1', title: 'N', category: 'loan', accounts: [{ platform: 'x', handle: '@a' }], scope }
+  for (const b of [null, [], { ...good, category: 'zzz' }, { ...good, accounts: [{ platform: 'fax', handle: '1' }] }, { ...good, accounts: 'x' }, { ...good, ref: 5 }, { ...good, scope: null }, { ...good, scope: { ...scope, maxReplies: 0 } }])
+    assert.equal((await send('/api/cases', b)).status, 400, JSON.stringify(b))
+  assert.equal((await send('/api/cases', good)).status, 201)
+  assert.equal((await send('/api/cases', good)).status, 409)
+  say(db, a, 'call +44 7700 900142')
+  assert.equal((await send('/api/findings/1', { correctedValue: 7 }, 'PATCH')).status, 400)
+  assert.equal((await send(`/api/conversations/${a}/control`, { action: 'explode' })).status, 400)
+})
