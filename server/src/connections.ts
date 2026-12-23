@@ -4,13 +4,16 @@ import type { Connectors } from './deliver.ts'
 const FUNCTIONS = ['Connect and sign in', 'Receive messages', 'Send replies', 'Read history', 'Track delivery', 'Handle attachments', 'Report limits and errors']
 const planned = (unsupported: string[] = []) => FUNCTIONS.map(name => ({ name, state: unsupported.includes(name) ? 'not_supported' as const : 'planned' as const }))
 
+/** Written and tested against a pretend service. Attachments are noted, not fetched. */
+const built = (unsupported: string[] = []) => FUNCTIONS.map(name => ({ name, state: unsupported.includes(name) ? 'not_supported' as const : ['Handle attachments', 'Read history'].includes(name) ? 'planned' as const : 'built' as const }))
+
 /** Nothing here may say "connected" until a real message has been received and answered. */
 const LIST: { platform: Platform; name: string; summary: string; canStart: boolean; functions: Connection['functions']; needs: string[] }[] = [
-  { platform: 'telegram', name: 'Telegram', summary: 'Will be used live. Not built yet.', canStart: false, functions: planned(['Read history']), needs: ['A bot token from BotFather', 'The other person must message the bot first'] },
-  { platform: 'instagram', name: 'Instagram', summary: 'Built, waiting for keys. Steps are in docs/INSTAGRAM.md.', canStart: false, functions: planned(['Read history']).map(f => f.state === 'planned' && f.name !== 'Handle attachments' ? { ...f, state: 'built' as const } : f), needs: ['An Instagram professional account', 'A Meta app set to Live, with messaging permissions', 'Testers added to both the app and the account', 'A public HTTPS address for incoming messages'] },
-  { platform: 'whatsapp', name: 'WhatsApp', summary: 'Code will be shown, but not run live.', canStart: false, functions: planned(['Read history']), needs: ['A Meta business app with a WhatsApp number', 'Recipients added to the test list'] },
-  { platform: 'messenger', name: 'Messenger', summary: 'Code will be shown, but not run live.', canStart: false, functions: planned(), needs: ['A Facebook Page', 'A Meta app with messaging permission'] },
-  { platform: 'x', name: 'X', summary: 'Code will be shown, but not run live.', canStart: true, functions: planned(), needs: ['An X developer account with paid credits'] },
+  { platform: 'telegram', name: 'Telegram', summary: 'Built, waiting for keys. Steps are in docs/TELEGRAM.md.', canStart: false, functions: built(['Read history']), needs: ['A bot token from BotFather', 'The other person must message the bot first'] },
+  { platform: 'instagram', name: 'Instagram', summary: 'Built, waiting for keys. Steps are in docs/INSTAGRAM.md.', canStart: false, functions: built(['Read history']), needs: ['An Instagram professional account', 'A Meta app set to Live, with messaging permissions', 'Testers added to both the app and the account', 'A public HTTPS address for incoming messages'] },
+  { platform: 'whatsapp', name: 'WhatsApp', summary: 'Built, never run with the real service. It has no keys.', canStart: false, functions: built(['Read history']), needs: ['A Meta business app with a WhatsApp number', 'Recipients added to the test list', 'A public HTTPS address for incoming messages'] },
+  { platform: 'messenger', name: 'Messenger', summary: 'Built, never run with the real service. It has no keys.', canStart: false, functions: built(), needs: ['A Facebook Page', 'A Meta app with messaging permission, and access to profile names', 'A public HTTPS address for incoming messages'] },
+  { platform: 'x', name: 'X', summary: 'Built, never run with the real service. It has no keys.', canStart: true, functions: built(), needs: ['An X developer account with paid credits', 'A user access token with permission to read and write direct messages'] },
   { platform: 'web', name: 'Shop websites', summary: 'A controlled browser that checks suspicious shops. Not built yet.', canStart: true, functions: planned(['Read history', 'Track delivery']), needs: ['Written permission for each website used'] },
 ]
 export const connections = (live: Connectors, proven: (p: Platform) => boolean): Connection[] => LIST.map(c => {

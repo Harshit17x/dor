@@ -118,14 +118,18 @@ export function setScope(db: DB, id: number, scope: Scope, actor: string) {
 }
 
 // ---------- live platforms ----------
-const plainHandle = (h: string) => h.trim().toLowerCase().replace(/^https?:\/\/(?:www\.)?instagram\.com\//, '').replace(/^@/, '').replace(/[/?#].*$/, '')
+const plainHandle = (p: Platform, h: string) => {
+  const s = h.trim().toLowerCase()
+  if (p === 'whatsapp') return normalizePhone(s.replace(/^(?:https?:\/\/)?wa\.me\/\+?/, '+')) ?? s
+  return p === 'messenger' ? s.replace(/\s+/g, ' ') : s.replace(/^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com|t\.me|telegram\.me|x\.com|twitter\.com)\//, '').replace(/^@/, '').replace(/[/?#].*$/, '')
+}
 /** The newest approved, live chat for this sender. The first match by username ties the account to the platform's own id. */
 export function findLive(db: DB, platform: Platform, by: { userId: string; handle?: string }): number | null {
   const rows = all(db, `SELECT c.id, c.account_id, a.handle, a.platform_user_id uid FROM conversations c JOIN accounts a ON a.id = c.account_id
     WHERE a.platform = ? AND c.simulated = 0 AND c.status IN ('active', 'paused') ORDER BY c.id DESC`, platform)
   const known = rows.find(r => r.uid === by.userId)
   if (known) return known.id
-  const h = plainHandle(by.handle ?? ''), r = h ? rows.find(x => !x.uid && plainHandle(x.handle) === h) : undefined
+  const h = plainHandle(platform, by.handle ?? ''), r = by.handle === undefined ? undefined : rows.find(x => !x.uid && ((h && plainHandle(platform, x.handle) === h) || x.handle.trim() === by.userId))
   if (!r) return null
   tx(db, () => { run(db, 'UPDATE accounts SET platform_user_id = ? WHERE id = ?', by.userId, r.account_id); audit(db, 'platform', 'account.recognised', `conversation ${r.id}`, { platform }) })
   return r.id
@@ -142,6 +146,11 @@ export const hasPlatformMessage = (db: DB, platform: Platform, mid: string) => !
 export function markUnsent(db: DB, platform: Platform, mid: string) {
   const m = platformMessage(db, platform, mid)
   if (m) audit(db, 'platform', 'message.unsent', `conversation ${m.conversation_id}`, { message: m.id })
+}
+/** The platform first accepted a message and later said it never arrived. */
+export function markUndelivered(db: DB, platform: Platform, mid: string) {
+  const m = platformMessage(db, platform, mid)
+  if (m) audit(db, 'platform', 'message.undelivered', `conversation ${m.conversation_id}`, { message: m.id })
 }
 /** True once a real message has been both received and answered. */
 export function provenLive(db: DB, platform: Platform): boolean {
