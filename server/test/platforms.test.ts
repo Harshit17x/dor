@@ -66,6 +66,8 @@ test('Telegram: a rate limit is respected, other failures are not retried, and t
   assert.match(b.texts()[1], /^ai\/failed/); assert.ok(!JSON.stringify(b.db.prepare('SELECT * FROM agent_log').all()).includes('TG-SECRET'))
   const c = telegram(b.db, 'TG-SECRET', () => {}, (async () => { throw new Error('no route to bot TG-SECRET') }) as unknown as typeof fetch), r = await c.check()
   assert.equal(c.connector.live(), false); assert.ok(r.problem.includes('[token]') && !r.problem.includes('TG-SECRET'))
+  // The real Telegram answers 404 to a token that was cut short while copying, and 401 to one that was replaced.
+  for (const error_code of [401, 404]) { let n = 0; const d = telegram(b.db, 'TG-SECRET', () => {}, (async () => { n++; return Response.json({ ok: false, error_code, description: 'Not Found' }, { status: error_code }) }) as unknown as typeof fetch); d.start(); await new Promise(r => setTimeout(r, 30)); assert.deepEqual([(await d.check()).problem, n], ['The bot token is wrong or was replaced.', 2]); d.stop?.() }
 })
 
 const KEYS: Keys = { WHATSAPP_ACCESS_TOKEN: 'wt', WHATSAPP_PHONE_NUMBER_ID: '321', WHATSAPP_VERIFY_TOKEN: 'v', WHATSAPP_APP_SECRET: 'sh', MESSENGER_PAGE_TOKEN: 'mt', MESSENGER_PAGE_ID: '654', MESSENGER_VERIFY_TOKEN: 'v', MESSENGER_APP_SECRET: 'sh' }

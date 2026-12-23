@@ -34,8 +34,10 @@ export function telegram(db: DB, token: string, onMessage: (conversationId: numb
     const pause = j.parameters?.retry_after ?? 0
     // "Too many requests" means it was refused, so waiting and asking once more cannot send twice.
     if (j.error_code === 429 && again && pause <= 30) { await sleep(pause * 1000, stopper.signal); return call(method, body, wait, false) }
-    const why = j.error_code === 401 ? 'The bot token is wrong or was replaced.' : j.error_code === 409 ? 'Another program is already using this bot.' : j.error_code === 403 ? 'They blocked the bot or never started it.' : j.description ?? `Telegram answered with status ${r.status}.`
-    throw Object.assign(new ApiError(why.replaceAll(token, '[token]')), { code: j.error_code })
+    // Telegram answers 404 to a token that is cut short or has extra letters, and 401 to one that is no longer valid.
+    const badToken = j.error_code === 401 || j.error_code === 404
+    const why = badToken ? 'The bot token is wrong or was replaced.' : j.error_code === 409 ? 'Another program is already using this bot.' : j.error_code === 403 ? 'They blocked the bot or never started it.' : j.description ?? `Telegram answered with status ${r.status}.`
+    throw Object.assign(new ApiError(why.replaceAll(token, '[token]')), { code: badToken ? 401 : j.error_code })
   }
   const connector: Connector = {
     platform: 'telegram', windowHours: Infinity, maxBytes: 4096,
