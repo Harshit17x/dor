@@ -8,7 +8,7 @@ import { Link } from '../router.tsx'
 import { Sky } from '../Sky.tsx'
 import { ThemeToggle } from '../theme.tsx'
 
-const COLLECTS = [['phone', 'Phone number', 'Jis number par call ya WhatsApp karne ko bolte hain.'], ['upi', 'UPI ID', 'Paisa kahan mangwate hain.'], ['bank', 'Bank account', 'Account number aur IFSC code.'], ['url', 'Website', 'Shop, trading app aur group ke link.'], ['name', 'Naam', 'Apna naam kya batate hain, chahe baad mein badal dein.'], ['location', 'Jagah', 'Jo shehar aur pata wo batate hain.']] as const
+const COLLECTS = [['phone', 'contact', 'Phone number', 'Jis number par call ya WhatsApp karne ko bolte hain.'], ['upi', 'money', 'UPI ID', 'Paisa kahan mangwate hain.'], ['bank', 'money', 'Bank account', 'Account number aur IFSC code.'], ['url', 'identity', 'Website', 'Shop, trading app aur group ke link.'], ['name', 'identity', 'Naam', 'Apna naam kya batate hain, chahe baad mein badal dein.'], ['location', 'identity', 'Jagah', 'Jo shehar aur pata wo batate hain.']] as const
 const RULES = ['Investigator ke approve kiye bina koi chat shuru nahi karta.', 'Password, PIN ya OTP kabhi nahi maangta.', 'Paisa kabhi nahi bhejta.', 'Do account ek hi insaan ke hain, ye khud tay nahi karta. Faisla aapka hai.']
 const NOW = ['Apna AI model, jo English, Hindi aur Hinglish mein reply karta hai', 'Har AI reply par safety check', 'Cases, approval aur chat history', 'Phone number, UPI ID, website aur naam pakadna', 'Do accounts mein same detail dhoondhna', 'Activity log, jo dikhata hai ki kuch badla gaya ya nahi']
 const NEXT = ['Live Telegram aur Instagram', 'Shaq wali shop websites ki jaanch', 'PDF aur Excel report']
@@ -31,11 +31,11 @@ export function Landing() {
 
         <section className="how" id="how"><div className="how-head"><h2>Chat andar. Saboot bahar.</h2><p>Aap chat approve karke limit set karte hain. AI scammer ko baaton mein lagaye rakhta hai, aur har detail us message ke saath save hoti hai jismein wo mili.</p></div><Demo /></section>
 
-        <section className="stage mid-sky"><Sky /><div className="sheet"><h2 lang="hi">जो लिखा, वो सबूत।</h2><p>Scammer jo type karta hai, Dor use sambhal kar rakhta hai.</p><ul>{COLLECTS.map(([k, t, s]) => <li key={k}><i className="tile"><Icon name={k} size={24} /></i><span><b>{t}</b><small>{s}</small></span></li>)}</ul></div></section>
+        <section className="stage mid-sky"><Sky /><div className="sheet"><h2 lang="hi">जो लिखा, वो सबूत।</h2><p>Scammer jo type karta hai, Dor use sambhal kar rakhta hai.</p><ul>{COLLECTS.map(([k, tone, t, s]) => <li key={k}><i className={`tile ${tone}`}><Icon name={k} size={24} /></i><span><b>{t}</b><small>{s}</small></span></li>)}</ul></div></section>
 
         <section className="cards">
-          <div className="pale"><div><h2>AI ke liye pakke rules.</h2><ul>{RULES.map(r => <li key={r}><Icon name="shield" size={23} />{r}</li>)}</ul></div><Guard /></div>
-          <div className="pale"><div><h2>Control aapke haath mein.</h2><p>Chat kabhi bhi rokein, ya khud reply karein.</p></div>
+          <div className="pale night"><div><h2>AI ke liye pakke rules.</h2><ul>{RULES.map(r => <li key={r}><Icon name="shield" size={23} />{r}</li>)}</ul></div><Guard /></div>
+          <div className="pale green"><div><h2>Control aapke haath mein.</h2><p>Chat kabhi bhi rokein, ya khud reply karein.</p></div>
             <div className="mini" aria-hidden="true"><div><span><b>AI replies</b><small>Dor jawab de raha hai</small></span><i className="switch on" /></div><div><span><b>Chat chalu</b><small>Kabhi bhi rokein</small></span><i className="switch on" /></div></div></div>
         </section>
 

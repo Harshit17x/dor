@@ -32,7 +32,7 @@ export function CasePage({ id }: { id: number }) {
   const c = data.case
   return (
     <>
-      <header className="page-head"><div className="who-head"><i className="tile big"><Icon name={c.category} size={34} /></i><div><h1>{c.title}</h1><p>{CATEGORY[c.category]}, {fmtDay(c.createdAt)} ko khula. Reference {c.ref}{c.isTest && ' (test data)'}</p></div></div></header>
+      <header className="page-head"><div className="who-head"><i className={`tile big ${c.category}`}><Icon name={c.category} size={34} /></i><div><h1>{c.title}</h1><p>{CATEGORY[c.category]}, {fmtDay(c.createdAt)} ko khula. Reference {c.ref}{c.isTest && ' (test data)'}</p></div></div></header>
       <div className="two-col">
         <section className="block"><h2>Suspect accounts</h2>
           <ul className="people">{data.conversations.map(v => <li key={v.id}><Face a={v.account} /><span><Link to={`/conversations/${v.id}`}><b>{v.account.handle}</b></Link><small><On p={v.account.platform} />{plural(v.messageCount, 'message')}, {plural(v.findingCount, 'detail')}{v.lastMessage && `, ${ago(v.lastMessage.at)}`}</small></span><Status s={v.status} /><Link to={`/accounts/${v.accountId}`} className="btn small ghost">Profile</Link></li>)}</ul></section>

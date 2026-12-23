@@ -1,7 +1,7 @@
 import type { Account } from '../../shared/types.ts'
 import { Logo } from './Logo.tsx'
 const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h }
-const TONE = ['#7C5CFF', '#F0468A', '#2F7BFF', '#12A46B', '#FF7A1A', '#0FA3C7', '#D9455F', '#8A6A2F']
+const TONE = ['#E2DDFD', '#FFD7F0', '#99FFF9', '#B7EFB2', '#FF5A1F', '#FFEF99', '#B1B1AF']
 const BODY = [
   'M20 3c10 0 17 7 17 17s-7 17-17 17S3 30 3 20 10 3 20 3z',
   'M12 4h16a9 9 0 0 1 9 9v14a9 9 0 0 1-9 9H12a9 9 0 0 1-9-9V13a9 9 0 0 1 9-9z',
@@ -13,7 +13,7 @@ export function Mask({ seed, size = 48 }: { seed: string; size?: number }) {
   const h = hash(seed), look = [-1.4, 0, 1.4][(h >>> 7) % 3]
   return (
     <svg className="mask" viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
-      <path d={BODY[(h >>> 3) % 4]} fill={TONE[h % 8]} />
+      <path d={BODY[(h >>> 3) % 4]} fill={TONE[h % 7]} className="skin" />
       <path d="M1.500 15.500c5-1.500 32-1.500 37 0 .8 3 .6 6-.5 9-3 1.500-10 1.800-14 0-1.500-.8-2.500-1.300-4-1.300s-2.500.5-4 1.300c-4 1.800-11 1.500-14 0-1.100-3-1.300-6-.5-9z" fill="#141416" />
       <g className="eyes" style={{ animationDelay: `${-(h % 50) / 10}s` }}><ellipse cx="13" cy="19.800" rx="3.500" ry="3.100" fill="#fff" /><ellipse cx="27" cy="19.800" rx="3.500" ry="3.100" fill="#fff" /><circle cx={13 + look} cy="20" r="1.500" fill="#141416" /><circle cx={27 + look} cy="20" r="1.500" fill="#141416" /></g>
     </svg>
@@ -24,10 +24,10 @@ const DA = 'M20.67 11H28.57L28.34 7.6H20.42ZM26.16 9.85H21.72V12.65L26.16 12.65Z
 /** Dor itself: a kite that is also a shield. Dor means the line that flies a kite. */
 export const Mark = ({ size = 48 }: { size?: number }) => (
   <svg className="mark" viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
-    <path d="M20 33l4.200 6.300h-8.400z" fill="#FF9933" />
-    <path d="M18.700 1.500q1.300-1 2.600 0L35.700 12.400q1.700 1.300 1.100 3.300C34.200 24.300 28.600 31 20 35.800 11.400 31 5.800 24.300 3.200 15.700q-.6-2 1.100-3.300z" fill="#1FE58D" />
-    <path d="M20 1q.7 0 1.300.5L35.700 12.400q1.700 1.300 1.100 3.300C34.200 24.300 28.600 31 20 35.800z" fill="#0CBF70" />
-    <path d={DA} transform="translate(20 19) scale(.82) translate(-20 -17.100)" fill="#02140B" />
+    <path d="M20 33l4.200 6.300h-8.400z" fill="#C93A00" />
+    <path d="M18.700 1.500q1.300-1 2.600 0L35.700 12.400q1.700 1.300 1.100 3.300C34.200 24.300 28.600 31 20 35.800 11.400 31 5.800 24.300 3.200 15.700q-.6-2 1.100-3.300z" fill="#FF7A45" />
+    <path d="M20 1q.7 0 1.300.5L35.700 12.400q1.700 1.300 1.100 3.300C34.200 24.300 28.600 31 20 35.800z" fill="#FF5A1F" />
+    <path d={DA} transform="translate(20 19) scale(.82) translate(-20 -17.100)" fill="#10054D" />
   </svg>
 )
 /** An account: its character, with the platform in the corner. */
