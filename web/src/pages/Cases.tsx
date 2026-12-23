@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import type { Case, CaseSummary, ConversationSummary, FraudCategory, Platform } from '../../../shared/types.ts'
+import type { CaseDetail, CaseSummary, ExportKind, ExportRecord, FraudCategory, Platform } from '../../../shared/types.ts'
 import { api, useData } from '../api.ts'
-import { ago, CATEGORY, fmtDay, PLATFORM, plural } from '../labels.ts'
+import { ago, CATEGORY, fmtDay, fmtFull, PLATFORM, plural } from '../labels.ts'
 import { Face } from '../Cast.tsx'
 import { Icon } from '../icons.tsx'
 import { Logo } from '../Logo.tsx'
@@ -27,7 +27,7 @@ export function Cases() {
 }
 
 export function CasePage({ id }: { id: number }) {
-  const { data, error } = useData<{ case: Case; conversations: ConversationSummary[] }>(`/cases/${id}`)
+  const { data, error } = useData<CaseDetail>(`/cases/${id}`)
   if (!data) return error ? <Problem text={error} /> : <Loading />
   const c = data.case
   return (
@@ -35,11 +35,28 @@ export function CasePage({ id }: { id: number }) {
       <header className="page-head"><div className="who-head"><i className={`tile big ${c.category}`}><Icon name={c.category} size={34} /></i><div><h1>{c.title}</h1><p>{CATEGORY[c.category]}, {fmtDay(c.createdAt)} ko khula. Reference {c.ref}{c.isTest && ' (test data)'}</p></div></div></header>
       <div className="two-col">
         <section className="block"><h2>Suspect accounts</h2>
-          <ul className="people">{data.conversations.map(v => <li key={v.id}><Face a={v.account} /><span><Link to={`/conversations/${v.id}`}><b>{v.account.handle}</b></Link><small><On p={v.account.platform} />{plural(v.messageCount, 'message')}, {plural(v.findingCount, 'detail')}{v.lastMessage && `, ${ago(v.lastMessage.at)}`}</small></span><Status s={v.status} /><Link to={`/accounts/${v.accountId}`} className="btn small ghost">Profile</Link></li>)}</ul></section>
-        <aside className="block"><h2>Background</h2><p>{c.background || 'Koi background nahi diya gaya.'}</p>{c.priorRefs && <><h3>Purane references</h3><p>{c.priorRefs}</p></>}</aside>
+          <ul className="people">{data.conversations.map(v => <li key={v.id}><Face a={v.account} /><span><Link to={`/conversations/${v.id}`}><b>{v.account.handle}</b></Link><small><On p={v.account.platform} />{plural(v.messageCount, 'message')}, {plural(v.findingCount, 'detail')}{v.lastMessage && `, ${ago(v.lastMessage.at)}`}</small></span><Status s={v.status} /><Link to={`/accounts/${v.accountId}`} className="btn small ghost">Profile</Link></li>)}</ul><Files id={id} list={data.exports} /></section>
+        <aside className="block"><h2>Background</h2><p>{c.background || 'Koi background nahi diya gaya.'}</p>{c.priorRefs && <><h3>Purane references</h3><p>{c.priorRefs}</p></>}<Remarks id={id} list={data.remarks} /></aside>
       </div>
     </>
   )
+}
+
+const MAKE: [ExportKind, string, string][] = [['bundle', 'Poora saboot pack', 'ZIP: asli chat, report, tables aur activity log alag folders mein'], ['pdf', 'Report', 'PDF: padhne aur print karne ke liye'], ['xlsx', 'Sab tables', 'Excel: details, links, messages aur log'], ['csv', 'Sirf details', 'CSV: phone number, UPI ID, website aur naam']]
+const size = (n: number) => n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1000)} KB`
+function Files({ id, list }: { id: number; list: ExportRecord[] }) {
+  const { busy, error, act } = useAction(), [making, setMaking] = useState<ExportKind | null>(null)
+  const make = (kind: ExportKind) => act(async () => { setMaking(kind); try { const e = await api<ExportRecord>(`/cases/${id}/exports`, { method: 'POST', body: { kind } }); location.assign(`/api/exports/${e.id}`) } finally { setMaking(null) } })
+  return <section className="files"><h2 className="loose">Report aur files</h2>
+    <div className="group">{MAKE.map(([k, name, note]) => <button key={k} className="item" disabled={busy} onClick={() => make(k)}><span><b>{name}</b><small>{making === k ? 'Ban raha hai...' : note}</small></span><Icon name="down" /></button>)}</div>
+    {error && <Problem text={error} />}
+    {list.length > 0 && <><h3>Pehle bani files</h3><ul className="made">{list.map(e => <li key={e.id}><a href={`/api/exports/${e.id}`}>{e.name}</a><small>{fmtFull(e.at)}, {size(e.bytes)}, {e.actor}</small><code title="SHA-256">{e.sha256}</code></li>)}</ul></>}</section>
+}
+function Remarks({ id, list }: { id: number; list: CaseDetail['remarks'] }) {
+  const { busy, error, act } = useAction(), [text, setText] = useState('')
+  return <><h2 className="loose">Aapke remarks</h2>{list.length > 0 && <ul className="made">{list.map(r => <li key={r.id}><p>{r.text}</p><small>{r.actor}, {fmtFull(r.at)}</small></li>)}</ul>}
+    <form onSubmit={e => { e.preventDefault(); void act(() => api(`/cases/${id}/remarks`, { method: 'POST', body: { text } })).then(ok => { if (ok) setText('') }) }}><textarea aria-label="Naya remark" rows={3} value={text} onChange={e => setText(e.target.value)} placeholder="Jo aapne dekha ya aage karna hai" /><button className="btn small" disabled={busy || !text.trim()}>Remark jodein</button></form>
+    <p className="quiet">Remark baad mein badla ya hataya nahi ja sakta. Report mein aata hai.</p>{error && <Problem text={error} />}</>
 }
 
 interface Row { platform: Platform; handle: string }

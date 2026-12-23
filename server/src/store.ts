@@ -1,7 +1,7 @@
 import type {
-  Account, AiState, AccountProfile, AuditEntry, Author, Case, CaseSummary, Contradiction, Conversation,
+  Account, AiState, AccountProfile, AuditEntry, Author, Case, CaseDetail, CaseSummary, Contradiction, Conversation, ExportKind, ExportRecord,
   ConversationDetail, ConversationSummary, Finding, FindingKind, FraudCategory, FraudSuggestion,
-  Match, MatchSide, Message, Overview, Platform, Scope, Signal, Verification, WebStep,
+  Match, MatchSide, Message, Overview, Platform, Remark, Scope, Signal, Verification, WebStep,
 } from '../../shared/types.ts'
 import { isTestShop } from './shops.ts'
 import { chainHash, GENESIS, tx, type DB } from './db.ts'
@@ -348,10 +348,37 @@ export function listCases(db: DB): CaseSummary[] {
     return { ...toCase(r), conversations: cs.length, findings: cs.reduce((n, c) => n + c.findingCount, 0), pendingMatches: pm, platforms: [...new Set(cs.map(c => c.account.platform))] }
   })
 }
-export function getCase(db: DB, id: number) {
+export function getCase(db: DB, id: number): CaseDetail {
   const r = one(db, 'SELECT * FROM cases WHERE id = ?', id)
   if (!r) throw new Refused('That case does not exist.', 404)
-  return { case: toCase(r), conversations: summaries(db, 'WHERE c.case_id = ?', id) }
+  return { case: toCase(r), conversations: summaries(db, 'WHERE c.case_id = ?', id), remarks: all(db, 'SELECT * FROM remarks WHERE case_id = ? ORDER BY id', id).map(x => ({ id: x.id, at: x.at, actor: x.actor, text: x.text }) as Remark), exports: all(db, 'SELECT * FROM exports WHERE case_id = ? ORDER BY id DESC', id).map(toExport) }
+}
+const toExport = (r: Row): ExportRecord => ({ id: r.id, caseId: r.case_id, at: r.at, actor: r.actor, kind: r.kind, name: r.name, sha256: r.sha256, bytes: r.bytes })
+export function getExport(db: DB, id: number): ExportRecord {
+  const r = one(db, 'SELECT * FROM exports WHERE id = ?', id)
+  if (!r) throw new Refused('That file does not exist.', 404)
+  return toExport(r)
+}
+export function addExport(db: DB, caseId: number, e: { kind: ExportKind; name: string; sha256: string; bytes: number; at: string }, actor: string): number {
+  return tx(db, () => {
+    const id = Number(run(db, 'INSERT INTO exports (case_id,at,actor,kind,name,sha256,bytes) VALUES (?,?,?,?,?,?,?)', caseId, e.at, actor, e.kind, e.name, e.sha256, e.bytes).lastInsertRowid)
+    audit(db, actor, 'export.created', getCase(db, caseId).case.ref, { file: e.name, sha256: e.sha256 }, e.at)
+    return id
+  })
+}
+/** An investigator's own observations. They are added to, never changed. */
+export function addRemark(db: DB, caseId: number, text: string, actor: string) {
+  const c = getCase(db, caseId).case
+  if (!text.trim()) throw new Refused('The remark is empty.', 400)
+  tx(db, () => { const at = new Date().toISOString(); run(db, 'INSERT INTO remarks (case_id,at,actor,text) VALUES (?,?,?,?)', caseId, at, actor, text.trim()); audit(db, actor, 'remark.added', c.ref, { text: text.trim() }, at) })
+}
+export const agentLog = (db: DB, conversationId: number): { at: string; agent: string; messageId: number | null; result: Row }[] => all(db, 'SELECT * FROM agent_log WHERE conversation_id = ? ORDER BY id', conversationId).map(r => ({ at: r.at, agent: r.agent, messageId: r.message_id, result: JSON.parse(r.result) }))
+/** Every log entry about one case: its chats, details, links and files. */
+export function caseAudit(db: DB, caseId: number): AuditEntry[] {
+  const { case: c, conversations } = getCase(db, caseId), ids = new Set(conversations.map(x => x.id)), names = new Set([c.ref, ...[...ids].map(i => `conversation ${i}`)])
+  for (const f of all(db, 'SELECT id, conversation_id FROM findings')) if (ids.has(f.conversation_id)) names.add(`finding ${f.id}`)
+  for (const m of all(db, 'SELECT id, conversation_a a, conversation_b b FROM matches')) if (ids.has(m.a) || ids.has(m.b)) names.add(`match ${m.id}`)
+  return listAudit(db, 1e9).filter(e => names.has(e.target)).reverse()
 }
 function suggest(signals: Signal[]): FraudSuggestion[] {
   const by = Map.groupBy(signals, s => s.category)

@@ -17,7 +17,7 @@ const port = Number(process.env.PORT ?? 8787)
 const brain = localBrain()
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { brain.close(); app.end(); process.exit(0) })
 const file = process.env.DOR_DB ?? 'data/dor.db', db = openDb(file), live: Connectors = new Map(), photos = join(dirname(file), 'pages')
-const app = createApp(db, brain, live, { photos, web: (heard, changed) => websites(db, heard, changed, photos) })
+const app = createApp(db, brain, live, { photos, exports: join(dirname(file), 'exports'), web: (heard, changed) => websites(db, heard, changed, photos) })
 const link = platforms(db, live, app.received, app.changed)
 link.openAll(process.env)
 // A port of its own: a tunnel to it cannot reach any case.

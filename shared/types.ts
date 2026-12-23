@@ -68,6 +68,10 @@ export interface AiState {
   /** On a live platform: why nothing can be sent right now. */
   blocked: string | null
 }
+export interface Remark { id: number; at: string; actor: string; text: string }
+export type ExportKind = 'bundle' | 'pdf' | 'xlsx' | 'csv'
+export interface ExportRecord { id: number; caseId: number; at: string; actor: string; kind: ExportKind; name: string; sha256: string; bytes: number }
+export interface CaseDetail { case: Case; conversations: ConversationSummary[]; remarks: Remark[]; exports: ExportRecord[] }
 export interface Connection {
   platform: Platform; name: string; status: 'connected' | 'restricted' | 'pending' | 'error'
   summary: string; canStart: boolean; functions: { name: string; state: 'ready' | 'built' | 'planned' | 'not_supported' }[]; needs: string[]

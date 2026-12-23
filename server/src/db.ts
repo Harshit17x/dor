@@ -62,6 +62,15 @@ export function openDb(path: string): DB {
     CREATE TABLE IF NOT EXISTS web_steps (
       id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), at TEXT NOT NULL,
       action TEXT NOT NULL, url TEXT NOT NULL, detail TEXT NOT NULL, photo TEXT);
+    CREATE TABLE IF NOT EXISTS remarks (
+      id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES cases(id), at TEXT NOT NULL, actor TEXT NOT NULL, text TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS exports (
+      id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES cases(id), at TEXT NOT NULL, actor TEXT NOT NULL,
+      kind TEXT NOT NULL, name TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS remarks_no_update BEFORE UPDATE ON remarks BEGIN SELECT RAISE(ABORT, 'remarks cannot be changed'); END;
+    CREATE TRIGGER IF NOT EXISTS remarks_no_delete BEFORE DELETE ON remarks BEGIN SELECT RAISE(ABORT, 'remarks cannot be deleted'); END;
+    CREATE TRIGGER IF NOT EXISTS exports_no_update BEFORE UPDATE ON exports BEGIN SELECT RAISE(ABORT, 'export records cannot be changed'); END;
+    CREATE TRIGGER IF NOT EXISTS exports_no_delete BEFORE DELETE ON exports BEGIN SELECT RAISE(ABORT, 'export records cannot be deleted'); END;
     CREATE TRIGGER IF NOT EXISTS web_steps_no_update BEFORE UPDATE ON web_steps
       BEGIN SELECT RAISE(ABORT, 'website steps cannot be changed'); END;
     CREATE TRIGGER IF NOT EXISTS web_steps_no_delete BEFORE DELETE ON web_steps

@@ -1,12 +1,13 @@
 import { Hono, type Context } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { EventEmitter } from 'node:events'
-import type { Scope, Verification } from '../../shared/types.ts'
+import type { ExportKind, Scope, Verification } from '../../shared/types.ts'
 import type { DB } from './db.ts'
 import * as store from './store.ts'
 import { createAgents } from './ai/agents.ts'
 import type { Brain } from './ai/local.ts'
 import { deliver, platformBlock, type Connectors } from './deliver.ts'
+import { makeExport, readExport } from './report.ts'
 import type { Websites } from './web.ts'
 import { readFile } from 'node:fs/promises'
 
@@ -52,7 +53,7 @@ function readCase(b: Body): store.NewCase {
   }
 }
 
-export function createApp(db: DB, brain: Brain = NO_BRAIN, live: Connectors = new Map(), more: { web?: (heard: (id: number) => void, changed: () => void) => Websites; photos?: string } = {}) {
+export function createApp(db: DB, brain: Brain = NO_BRAIN, live: Connectors = new Map(), more: { web?: (heard: (id: number) => void, changed: () => void) => Websites; photos?: string; exports?: string } = {}) {
   const app = new Hono()
   const bus = new EventEmitter().setMaxListeners(0)
   const changed = () => bus.emit('change')
@@ -85,6 +86,24 @@ export function createApp(db: DB, brain: Brain = NO_BRAIN, live: Connectors = ne
   app.post('/api/cases', async c => {
     const caseId = store.createCase(db, readCase(await body(c)), ACTOR); changed()
     return c.json({ id: caseId }, 201)
+  })
+  app.post('/api/cases/:id/remarks', async c => { store.addRemark(db, id(c), text(await body(c), 'text'), ACTOR); changed(); return c.json(store.getCase(db, id(c)), 201) })
+  let making = false
+  app.post('/api/cases/:id/exports', async c => {
+    const n = id(c), kind = oneOf<ExportKind>(await body(c), 'kind', ['bundle', 'pdf', 'xlsx', 'csv'])
+    store.getCase(db, n)
+    if (!more.exports) throw new store.Refused('Exports are switched off.')
+    if (making) throw new store.Refused('Another file is being made. Try again in a moment.')
+    making = true
+    try { const e = await makeExport(db, n, kind, ACTOR, { exports: more.exports, photos: more.photos ?? null }); return c.json(store.getExport(db, e), 201) }
+    catch (e) { throw e instanceof store.Refused ? e : new store.Refused(`The file could not be made. ${(e as Error).message}`) } finally { making = false; changed() }
+  })
+  const MIME: Record<ExportKind, string> = { bundle: 'application/zip', pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', csv: 'text/csv; charset=utf-8' }
+  app.get('/api/exports/:id', c => {
+    if (!more.exports) throw new store.Refused('Exports are switched off.', 404)
+    const f = readExport(db, id(c), more.exports)
+    store.audit(db, ACTOR, 'export.downloaded', store.getCase(db, store.getExport(db, id(c)).caseId).case.ref, { file: f.name })
+    return c.body(new Uint8Array(f.data), 200, { 'content-type': MIME[f.kind], 'content-disposition': `attachment; filename="${f.name}"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
   })
   app.get('/api/conversations/:id', c => c.json(detail(id(c))))
   app.post('/api/conversations/:id/control', async c => {
