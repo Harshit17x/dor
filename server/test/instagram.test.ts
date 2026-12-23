@@ -58,7 +58,9 @@ test('forged or unsigned deliveries change nothing', async () => {
 })
 test('strangers and chats that are not approved are never saved or answered', async () => {
   const x = await setup(); assert.equal(await x.post({ mid: 's', text: 'Hi, my number is +44 7700 900123' }, '502'), 200)
-  assert.deepEqual(x.texts(), []); assert.equal(x.sent.length, 0); assert.ok(!JSON.stringify(s.listAudit(x.db)).match(/stranger|7700|502/))
+  assert.deepEqual(x.texts(), []); assert.equal(x.sent.length, 0);
+  // Fingerprints and times are left out: their random digits can contain 502 by chance.
+  const log = s.listAudit(x.db).map(({ hash, prevHash, at, ...kept }) => kept); assert.ok(log.length); assert.ok(!JSON.stringify(log).match(/stranger|7700|502/))
   const y = await setup({ approve: false }); await y.post({ mid: 'n', text: 'Hello' }); assert.deepEqual(y.texts(), []); assert.equal(y.sent.length, 0)
 })
 test('a live chat needs the participant\'s agreement before approval', async () => {
