@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Platform } from '../../shared/types.ts'
 import { createApp } from './app.ts'
-import { localBrain } from './ai/local.ts'
+import { localBrain, remoteBrain } from './ai/local.ts'
 import { openDb } from './db.ts'
 import { demo } from './demo.ts'
 import type { Connectors } from './deliver.ts'
@@ -19,7 +19,7 @@ import { websites } from './web.ts'
 if (existsSync('.env')) process.loadEnvFile('.env')
 
 const port = Number(process.env.PORT ?? 8787), host = process.env.DOR_HOST ?? '127.0.0.1'
-const brain = localBrain()
+const brain = process.env.DOR_MODEL_URL ? remoteBrain(process.env.DOR_MODEL_URL, process.env.DOR_MODEL_KEY ?? '') : localBrain()
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { brain.close(); app.end(); process.exit(0) })
 const file = process.env.DOR_DB ?? 'data/dor.db', dir = dirname(file), db = openDb(file), live: Connectors = new Map(), photos = join(dir, 'pages')
 // If other computers can reach Dor, only someone who can read this window may become the first admin.

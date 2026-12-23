@@ -22,7 +22,8 @@ Menu names below come from Meta's documentation on 23 December 2026 and may diff
 cp .env.example .env
 ```
 
-Open `.env` and fill it in yourself. Never paste these values into a chat, a screenshot or git.
+Open `.env` and fill it in yourself. The check below reads this file. Once it passes, you can enter the same keys in Dor under **Platforms**, where they
+are stored encrypted, and empty the file. Never paste these values into a chat, a screenshot or git.
 
 | Line | What goes there |
 |---|---|

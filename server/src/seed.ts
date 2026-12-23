@@ -135,14 +135,16 @@ export function seed(db: DB) {
 }
 
 if (import.meta.main) {
-  const path = process.env.DOR_DB ?? 'data/dor.db'
+  const path = process.env.DOR_DB ?? 'data/dor.db'; let people: Record<string, string | number | null>[] = []
   if (existsSync(path)) {
     // Never destroy records: an existing database is set aside, not deleted.
     const kept = path.replace(/\.db$/, `-${new Date().toISOString().replace(/[:.]/g, '-')}.db`)
-    const old = openDb(path); old.exec('PRAGMA wal_checkpoint(TRUNCATE)'); old.close()
+    const old = openDb(path); people = old.prepare('SELECT name, key, role, pass, temp, off, at FROM users ORDER BY id').all() as typeof people; old.exec('PRAGMA wal_checkpoint(TRUNCATE)'); old.close()
     renameSync(path, kept); console.log(`Existing records kept as ${kept}`)
   }
   const db = openDb(path); seed(db)
+  // The team keeps its access. Only the cases start fresh.
+  for (const p of people) db.prepare('INSERT INTO users (name, key, role, pass, temp, off, at) VALUES (?,?,?,?,?,?,?)').run(...Object.values(p))
   const v = s.verifyRecords(db), o = s.overview(db, { ready: false, note: '' })
   console.log(`Test data ready: ${v.messages} messages, ${o.counts.findings} findings, ${o.matches.length} suggested matches. Records intact: ${v.ok}`)
   db.close()

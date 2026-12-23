@@ -79,7 +79,7 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
 function Website({ d, busy, open }: { d: ConversationDetail; busy: boolean; open: () => void }) {
   return <><div className="between"><h3>Browser ne kya kiya</h3>{useCan() && d.conversation.status === 'active' && !d.ai.browsing && <button className="btn small" disabled={busy} onClick={open}>{d.web.length ? 'Dobara kholein' : 'Website kholein'}</button>}</div>
     {!d.web.length && <p className="quiet">Abhi website kholi nahi gayi.</p>}
-    <ol className="websteps">{d.web.map(w => <li key={w.id} className={w.action}><p>{w.detail}</p><small>{fmtTime(w.at)}, <span className="mono">{w.url.replace(/^https?:\/\//, '')}</span></small>{w.photo && <a href={`/api/photos/${w.photo}`} target="_blank" rel="noreferrer" title={`SHA-256 ${w.photo}`}><img src={`/api/photos/${w.photo}`} alt={`Page ka screenshot: ${w.detail}`} loading="lazy" /></a>}</li>)}</ol></>
+    <ol className="websteps">{d.web.map(w => <li key={w.id} className={`step-${w.action}`}><p>{w.detail}</p><small>{fmtTime(w.at)}, <span className="mono">{w.url.replace(/^https?:\/\//, '')}</span></small>{w.photo && <a href={`/api/photos/${w.photo}`} target="_blank" rel="noreferrer" title={`SHA-256 ${w.photo}`}><img src={`/api/photos/${w.photo}`} alt={`Page ka screenshot: ${w.detail}`} loading="lazy" /></a>}</li>)}</ol></>
 }
 
 function ScopeDialog({ id, scope, onClose }: { id: number; scope: Scope; onClose: () => void }) {
@@ -136,6 +136,12 @@ function Messages({ d, focus, hot, pick }: { d: ConversationDetail; focus: numbe
     else if (mark) el.scrollTop += mark.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 2
     else el.scrollTop = el.scrollHeight
   }, [count, focus])
+  // The reply box can grow after the chat has opened. If the newest message was in view, it stays in view.
+  useLayoutEffect(() => {
+    const el = box.current!; let end = !focus
+    const seen = () => { end = el.scrollHeight - el.scrollTop - el.clientHeight < 40 }, ro = new ResizeObserver(() => { if (end) el.scrollTop = el.scrollHeight })
+    ro.observe(el); el.addEventListener('scroll', seen, { passive: true }); return () => { ro.disconnect(); el.removeEventListener('scroll', seen) }
+  }, [focus])
   let day = ''
   return (
     <div className="scroll" ref={box} tabIndex={0} aria-label="Messages"><ol className="messages">{d.messages.map(m => {

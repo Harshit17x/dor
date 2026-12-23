@@ -1,0 +1,19 @@
+# Both ports are open to this computer only. Make 8788 public through a tunnel if a platform needs it. Never 8787.
+services:
+  dor:
+    build: .
+    init: true
+    ports: ["127.0.0.1:8787:8787", "127.0.0.1:8788:8788"]
+    environment:
+      DOR_MODEL_URL: http://host.docker.internal:8789
+      DOR_MODEL_KEY: ${DOR_MODEL_KEY:-}
+    # Records and the key that opens the saved platform keys are kept apart.
+    volumes: ["records:/app/data", "keys:/keys"]
+    # Chromium builds its own sandbox around each website, and Docker's default filter forbids that.
+    security_opt: ["seccomp=unconfined", "no-new-privileges=true"]
+    cap_drop: [ALL]
+    shm_size: 512m
+    mem_limit: 2g
+volumes:
+  records:
+  keys:

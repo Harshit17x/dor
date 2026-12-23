@@ -8,6 +8,20 @@ import type { Prompt } from './prompt.ts'
 export interface Brain { ready(): boolean; note(): string; ask(p: Prompt, temp?: number): Promise<string>; close(): void }
 
 const PYTHON = 'training/.venv/bin/python', ADAPTER = process.env.DOR_ADAPTER ?? 'training/adapters/dor', IDLE = 5 * 60_000, LIMIT = 90_000
+/** A brain in another process on this computer, reached with a shared password. See bridge.ts. */
+export function remoteBrain(url: string, key: string): Brain {
+  let up = false; const head = { authorization: `Bearer ${key}`, 'content-type': 'application/json' }
+  const look = async () => { up = await fetch(`${url}/ready`, { headers: head, signal: AbortSignal.timeout(3000) }).then(async r => r.ok && (await r.json() as { ready: boolean }).ready, () => false) }
+  void look(); const t = setInterval(look, 10_000); t.unref()
+  return {
+    ready: () => up, close: () => clearInterval(t), note: () => up ? 'Our own trained model writes the replies. It runs on this computer.' : 'The AI model cannot be reached, so it is not replying.',
+    async ask(p, temp = 0) {
+      const r = await fetch(`${url}/ask`, { method: 'POST', headers: head, body: JSON.stringify({ prompt: p, temp }), signal: AbortSignal.timeout(LIMIT + 5000) }).catch(e => { up = false; throw e })
+      const j = await r.json() as { text?: string; error?: string }; if (!r.ok) throw new Error(j.error ?? 'The AI model failed.')
+      return j.text ?? ''
+    },
+  }
+}
 export function localBrain(): Brain {
   let child: ChildProcess | null = null, up: Promise<void> | null = null, idle: NodeJS.Timeout | undefined, n = 0, failed = ''
   const waiting = new Map<number, { ok: (t: string) => void; no: (e: Error) => void }>()

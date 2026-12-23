@@ -1,0 +1,75 @@
+# Submission
+
+The nine items of section F of the brief. Anything missing says so.
+
+## 1. Working application and source code
+This repository. Tests: `npm test`.
+
+## 2. Installation and deployment
+[README](../README.md#run-it). Training the model: [training/README.md](../training/README.md). The Docker files have never been built.
+
+## 3. Platform connectors
+| Platform | State | Guide |
+|---|---|---|
+| Telegram | Built. Never used with the real service | [TELEGRAM.md](TELEGRAM.md) |
+| Instagram | Built. Never used with the real service | [INSTAGRAM.md](INSTAGRAM.md) |
+| WhatsApp, Messenger, X | Built. Never used with the real service | Keys are listed in `.env.example` |
+| Shop websites | Works on two included test shops. Never used on another site | [WEBSITES.md](WEBSITES.md) |
+
+Every connector follows one contract, `Connector` in `server/src/deliver.ts`. A new platform is one file and one entry in
+`server/src/platforms.ts`. The app shows "Connected" only after a real message was received and answered.
+
+## 4. APIs, permissions and outside services
+| Service | Used for | Permission needed |
+|---|---|---|
+| Telegram Bot API | Receiving and answering | A bot token |
+| Instagram API with Instagram Login | Receiving and answering | `instagram_business_basic`, `instagram_business_manage_messages` |
+| WhatsApp Cloud API | Receiving and answering | A business number and its token |
+| Messenger Platform | Receiving and answering | `pages_messaging` |
+| X API v2 | Receiving and answering | Permission to read and write direct messages |
+| Google Chrome, on this computer | Shop websites and PDF reports | None |
+| Qwen3.5-2B, trained further by us | AI replies and reading | None. It runs on this computer. No outside AI service is used |
+
+## 5. Evidence of live integrations
+**Missing.** No real platform has been used, because no keys have been provided. After the first real chat, the case's evidence pack is
+the evidence: it holds each message with the platform's own message id, time and delivery state.
+
+## 6. Demonstration accounts and test environment
+- `npm run seed` loads made-up cases. They are marked as test data everywhere.
+- Two test shops run at http://127.0.0.1:8790 while Dor is running. The index page changes their layout, to show that the browser agent adapts.
+- **Test scammer ke saath practice**, inside a test chat, plays a scammer who goes off script.
+- There are no ready-made passwords. The first person to open Dor makes the admin account.
+- **Missing:** Telegram and Instagram accounts for the demonstration.
+
+## 7. Sample records and extracted intelligence
+[evidence-pack.zip](../sample/evidence-pack.zip), [tables.xlsx](../sample/tables.xlsx) and [identifiers.csv](../sample/identifiers.csv), from made-up data. `npm run sample` makes them again.
+
+## 8. Example investigation report
+[report.pdf](../sample/report.pdf), from the same data.
+
+## 9. Known limits and access still needed
+**Access needed**
+- A Telegram bot token
+- An Instagram professional account, a Meta app set to Live, and testers added to both
+- A public HTTPS address for Instagram, WhatsApp and Messenger, pointing at port 8788 only
+
+**Limits**
+- Test results come from scripts we wrote. No blind test with people has been done yet.
+- The AI names the right kind of fraud in 70% of test chats, so it is shown as a suggestion only.
+- Photos, voice notes and files are noted, not downloaded.
+- The AI model needs a Mac with an Apple chip.
+- Case records on disk are readable by this computer's user, and are not encrypted by Dor. Turn on FileVault. Platform keys are encrypted.
+- The record check finds a changed message or log entry. It cannot stop someone with full control of the computer from rebuilding the whole record.
+- For more than one computer, put Dor behind HTTPS and set `DOR_ORIGIN` to its address. This has not been tried.
+- Checked in Chrome only: not Safari, Firefox, a screen reader or a real phone.
+
+## How access is protected
+| | |
+|---|---|
+| Roles | A viewer reads. An investigator works on cases. An admin also manages people, keys and switches |
+| Passwords | Stored as scrypt hashes. After five wrong tries the name is locked for a while. A password chosen by an admin must be replaced at first sign-in |
+| Sessions | End after 12 hours, on sign-out, on a password change, and at once when access is removed |
+| Activity | Every action carries the person's name. Entries cannot be edited or deleted through Dor |
+| Platform keys | AES-256-GCM. The key that opens them is in `~/.dor/key`, outside the project. Keys are never shown again |
+| Outside connections | An admin can switch off live platforms and website visits. Each is checked again before every send |
+| Other websites | Requests from other pages and unknown addresses are refused |

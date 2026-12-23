@@ -41,19 +41,19 @@ blocked-request test. If it does not beat it, the report says so.
 Two changes from the plan: ordinary code picks the next step, because the small model kept asking for things it already
 had; and the summary is built from saved details, not written by the model. See [training/README.md](../training/README.md).
 
-## Phase 4: Live platforms (Instagram built, not yet used with the real service)
-One connector contract. Telegram (Bot API) and Instagram (Instagram Login) working end to end;
-Messenger, WhatsApp and X written and shown with their true status.
+## Phase 4: Live platforms (built, waiting for keys)
+One connector contract. Telegram (Bot API), Instagram, WhatsApp and Messenger (Meta) and X, each tested against a pretend service.
 **Needs from the owner:** a Telegram bot token; an Instagram professional account and Meta app.
-**Done when** both have received a real message, replied and recorded it.
+**Done when** Telegram and Instagram have each received a real message, replied and recorded it. **Not reached yet.**
 
-## Phase 5: Shop websites
+## Phase 5: Shop websites (done, on our own test shops)
 Two test shops built differently (chat widget; enquiry form). A browser agent works from page roles
 and meaning rather than fixed selectors, records each step, and stops at a CAPTCHA or login.
-**Done when** the same agent completes both, and still works after a layout change.
+**Done when** the same agent completes both, and still works after a layout change. Reached, in real Chrome.
 
-## Phase 6: Reports and export
-PDF report, CSV and XLSX, original record kept apart from AI output, SHA-256 for every file.
+## Phase 6: Reports and export (done)
+PDF report, CSV and Excel, and an evidence pack that keeps the original record apart from AI output, with SHA-256 for every file.
 
-## Phase 7: Security and submission
-Sign-in and roles, encrypted credentials, external-data switch, Docker, and the nine items of section F.
+## Phase 7: Security and submission (done, except Docker)
+Sign-in with three roles, names in the activity log, encrypted platform keys, switches for live platforms and websites, a read-only
+demo for visitors, and [the nine items of section F](SUBMISSION.md). The Docker files are written and have never been built.

@@ -10,6 +10,8 @@
     "seed": "node server/src/seed.ts",
     "test": "node --test 'server/test/*.test.ts'",
     "instagram": "node server/src/instagram-check.ts",
+    "model:serve": "node --env-file-if-exists=.env server/src/ai/bridge.ts",
+    "sample": "node server/src/sample.ts",
     "blind": "node training/blind.ts",
     "model:data": "node training/build.ts",
     "model:train": "training/.venv/bin/python training/train.py 3088 8 training/adapters/dor base-2b",

@@ -1,0 +1,10 @@
+node_modules
+dist
+data
+training
+sample
+.git
+.env
+.env.*
+.claude
+*.log
