@@ -63,10 +63,12 @@ export interface AiState {
   type: FraudCategory | null; summary: string | null
   /** The AI said goodbye and paused the chat: it has what it needs, or asked three times. */
   finished: boolean
+  /** On a live platform: why nothing can be sent right now. */
+  blocked: string | null
 }
 export interface Connection {
   platform: Platform; name: string; status: 'connected' | 'restricted' | 'pending' | 'error'
-  summary: string; canStart: boolean; functions: { name: string; state: 'ready' | 'planned' | 'not_supported' }[]; needs: string[]
+  summary: string; canStart: boolean; functions: { name: string; state: 'ready' | 'built' | 'planned' | 'not_supported' }[]; needs: string[]
 }
 export interface AuditEntry { id: number; at: string; actor: string; action: string; target: string; detail: Record<string, unknown>; prevHash: string; hash: string }
 export interface LoomKnot { findingId: number; conversationId: number; kind: FindingKind; normalized: string; value: string; at: string }

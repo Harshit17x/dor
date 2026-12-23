@@ -6,6 +6,7 @@ import type { DB } from './db.ts'
 import * as store from './store.ts'
 import { createAgents } from './ai/agents.ts'
 import type { Brain } from './ai/local.ts'
+import { deliver, platformBlock, type Connectors } from './deliver.ts'
 
 const NO_BRAIN: Brain = { ready: () => false, note: () => 'The AI model is switched off, so it is not replying.', ask: async () => { throw new Error('No model.') }, close: () => {} }
 
@@ -49,12 +50,12 @@ function readCase(b: Body): store.NewCase {
   }
 }
 
-export function createApp(db: DB, brain: Brain = NO_BRAIN) {
+export function createApp(db: DB, brain: Brain = NO_BRAIN, live: Connectors = new Map()) {
   const app = new Hono()
   const bus = new EventEmitter().setMaxListeners(0)
   const changed = () => bus.emit('change')
-  const agents = createAgents(db, brain, changed)
-  const detail = (n: number) => { const d = store.getDetail(db, n); return { ...d, ai: { ...d.ai, ...agents.state(n) } } }
+  const agents = createAgents(db, brain, changed, live)
+  const detail = (n: number) => { const d = store.getDetail(db, n); return { ...d, ai: { ...d.ai, ...agents.state(n), blocked: platformBlock(db, n, live) } } }
   const id = (c: Context) => {
     const n = Number(c.req.param('id'))
     if (!Number.isInteger(n)) throw new store.Refused('Bad id.', 400)
@@ -73,7 +74,7 @@ export function createApp(db: DB, brain: Brain = NO_BRAIN) {
     await next()
   })
 
-  app.get('/api/overview', c => c.json(store.overview(db, { ready: brain.ready(), note: brain.note() })))
+  app.get('/api/overview', c => c.json(store.overview(db, { ready: brain.ready(), note: brain.note() }, live)))
   app.get('/api/cases', c => c.json(store.listCases(db)))
   app.get('/api/cases/:id', c => c.json(store.getCase(db, id(c))))
   app.post('/api/cases', async c => {
@@ -82,8 +83,8 @@ export function createApp(db: DB, brain: Brain = NO_BRAIN) {
   })
   app.get('/api/conversations/:id', c => c.json(detail(id(c))))
   app.post('/api/conversations/:id/control', async c => {
-    const action = oneOf<store.Control>(await body(c), 'action', ['approve', 'pause', 'resume', 'takeover', 'release', 'stop'])
-    store.control(db, id(c), action, ACTOR); changed()
+    const b = await body(c), action = oneOf<store.Control>(b, 'action', ['approve', 'pause', 'resume', 'takeover', 'release', 'stop'])
+    store.control(db, id(c), action, ACTOR, undefined, b.consent === true); changed()
     return c.json(detail(id(c)))
   })
   app.post('/api/conversations/:id/scope', async c => {
@@ -99,8 +100,8 @@ export function createApp(db: DB, brain: Brain = NO_BRAIN) {
       store.recordMessage(db, conv.id, { author: 'suspect', text: message, delivery: 'received' })
     } else {
       if (conv.control !== 'investigator' || conv.status !== 'active') throw new store.Refused('Take over the conversation before replying yourself.')
-      if (!conv.simulated) throw new store.Refused('This platform is not connected yet, so the reply was not sent.')
-      store.recordMessage(db, conv.id, { author: 'investigator', text: message, delivery: 'simulated' })
+      if (!message.trim()) throw bad('The message is empty.')
+      try { await deliver(db, conv.id, 'investigator', message, live) } finally { changed() }
     }
     if (b.as === 'suspect') void agents.handle(conv.id)
     changed()
@@ -144,5 +145,5 @@ export function createApp(db: DB, brain: Brain = NO_BRAIN) {
     while (!s.aborted) { await s.sleep(20000); if (!s.aborted) await s.writeSSE({ event: 'ping', data: '1' }) }
   }))
   app.all('/api/*', c => c.json({ error: 'Not found.' }, 404))
-  return app
+  return Object.assign(app, { received: (n: number) => { changed(); void agents.handle(n) }, changed })
 }

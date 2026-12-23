@@ -11,12 +11,18 @@ def tokens(tokenizer, p):
         add_generation_prompt=True, enable_thinking=False, tokenize=True, return_dict=False)
 
 
+def base_of(adapter):
+    """The base model an adapter was trained on. Its name is saved next to the adapter, so the two cannot be mixed up."""
+    if not adapter: return os.environ.get("DOR_BASE", "base")
+    with open(os.path.join(adapter, "adapter_config.json")) as f: return json.load(f).get("base", "base")
+
+
 class Model:
     def __init__(self, adapter=None):
         import mlx.core as mx
         from mlx_lm import load
         mx.set_cache_limit(256 * 1024 * 1024)
-        self.model, self.tok = load(os.path.join(HERE, "models/base"), adapter_path=adapter)
+        self.model, self.tok = load(os.path.join(HERE, "models", base_of(adapter)), adapter_path=adapter)
 
     def answer(self, p, temp=0.0, limit=90):
         from mlx_lm import stream_generate

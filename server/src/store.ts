@@ -6,6 +6,7 @@ import type {
 import { chainHash, GENESIS, tx, type DB } from './db.ts'
 import { detectSignals, extract, normalizePhone, normalizeUrl } from './extract.ts'
 import { connections } from './connections.ts'
+import type { Connectors } from './deliver.ts'
 
 type Row = Record<string, any>
 export class Refused extends Error { status: 400 | 404 | 409; constructor(m: string, s: 400 | 404 | 409 = 409) { super(m); this.status = s } }
@@ -95,15 +96,16 @@ const ALLOWED: Record<Control, (c: Conversation) => boolean> = {
   release: c => (c.status === 'active' || c.status === 'paused') && c.control === 'investigator',
   stop: c => c.status !== 'completed' && c.status !== 'failed',
 }
-export function control(db: DB, id: number, action: Control, actor: string, at?: string) {
+export function control(db: DB, id: number, action: Control, actor: string, at?: string, consent = false) {
   const c = getConversation(db, id)
+  if (action === 'approve' && !c.simulated && !consent) throw new Refused('Confirm that this is a test account, or that the person agreed to take part.', 400)
   if (!ALLOWED[action]?.(c)) throw new Refused(`Cannot ${action} a conversation that is ${c.status.replace('_', ' ')}.`)
   if ((action === 'approve' || action === 'resume') && Date.parse(c.scope.expiresAt) < Date.now()) throw new Refused('The approval period has ended. Set a new scope first.')
   const status = { approve: 'active', pause: 'paused', resume: 'active', takeover: 'active', release: c.status, stop: 'completed' }[action]
   const who = action === 'takeover' ? 'investigator' : action === 'release' ? 'ai' : c.control
   tx(db, () => {
     run(db, 'UPDATE conversations SET status = ?, control = ? WHERE id = ?', status, who, id)
-    audit(db, actor, `conversation.${action}`, `conversation ${id}`, action === 'approve' ? { scope: c.scope } : {}, at)
+    audit(db, actor, `conversation.${action}`, `conversation ${id}`, action === 'approve' ? { scope: c.scope, ...(c.simulated ? {} : { participantAgreed: true }) } : {}, at)
   })
 }
 export function setScope(db: DB, id: number, scope: Scope, actor: string) {
@@ -113,6 +115,39 @@ export function setScope(db: DB, id: number, scope: Scope, actor: string) {
     run(db, 'UPDATE conversations SET scope = ? WHERE id = ?', JSON.stringify(scope), id)
     audit(db, actor, 'scope.authorized', `conversation ${id}`, { from: c.scope, to: scope })
   })
+}
+
+// ---------- live platforms ----------
+const plainHandle = (h: string) => h.trim().toLowerCase().replace(/^https?:\/\/(?:www\.)?instagram\.com\//, '').replace(/^@/, '').replace(/[/?#].*$/, '')
+/** The newest approved, live chat for this sender. The first match by username ties the account to the platform's own id. */
+export function findLive(db: DB, platform: Platform, by: { userId: string; handle?: string }): number | null {
+  const rows = all(db, `SELECT c.id, c.account_id, a.handle, a.platform_user_id uid FROM conversations c JOIN accounts a ON a.id = c.account_id
+    WHERE a.platform = ? AND c.simulated = 0 AND c.status IN ('active', 'paused') ORDER BY c.id DESC`, platform)
+  const known = rows.find(r => r.uid === by.userId)
+  if (known) return known.id
+  const h = plainHandle(by.handle ?? ''), r = h ? rows.find(x => !x.uid && plainHandle(x.handle) === h) : undefined
+  if (!r) return null
+  tx(db, () => { run(db, 'UPDATE accounts SET platform_user_id = ? WHERE id = ?', by.userId, r.account_id); audit(db, 'platform', 'account.recognised', `conversation ${r.id}`, { platform }) })
+  return r.id
+}
+export function liveAccount(db: DB, conversationId: number): { platform: Platform; userId: string | null; lastReceived: string | null } {
+  const r = one(db, `SELECT a.platform, a.platform_user_id, (SELECT MAX(sent_at) FROM messages m WHERE m.conversation_id = c.id AND m.author = 'suspect') last
+    FROM conversations c JOIN accounts a ON a.id = c.account_id WHERE c.id = ?`, conversationId)!
+  return { platform: r.platform, userId: r.platform_user_id, lastReceived: r.last }
+}
+const platformMessage = (db: DB, platform: Platform, mid: string) => one(db, `SELECT m.id, m.conversation_id FROM messages m JOIN conversations c ON c.id = m.conversation_id
+  JOIN accounts a ON a.id = c.account_id WHERE a.platform = ? AND m.platform_message_id = ?`, platform, mid)
+export const hasPlatformMessage = (db: DB, platform: Platform, mid: string) => !!platformMessage(db, platform, mid)
+/** The sender took a message back. The saved original stays; the log records that it happened. */
+export function markUnsent(db: DB, platform: Platform, mid: string) {
+  const m = platformMessage(db, platform, mid)
+  if (m) audit(db, 'platform', 'message.unsent', `conversation ${m.conversation_id}`, { message: m.id })
+}
+/** True once a real message has been both received and answered. */
+export function provenLive(db: DB, platform: Platform): boolean {
+  const n = one(db, `SELECT COUNT(DISTINCT m.delivery) n FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN accounts a ON a.id = c.account_id
+    WHERE a.platform = ? AND c.simulated = 0 AND m.delivery IN ('received', 'sent')`, platform)!.n
+  return n === 2
 }
 
 // ---------- messages ----------
@@ -310,7 +345,7 @@ export function getDetail(db: DB, id: number): ConversationDetail {
     conversation: summaries(db, 'WHERE c.id = ?', id)[0],
     messages: all(db, 'SELECT * FROM messages WHERE conversation_id = ? ORDER BY seq', id).map(toMessage),
     findings, signals, suggestions: suggest(signals), contradictions: contradictions(findings), matches: listMatches(db, id),
-    ai: { writing: false, practising: false, ...aiState(db, id) },
+    ai: { writing: false, practising: false, blocked: null, ...aiState(db, id) },
   }
 }
 export function getAccount(db: DB, id: number): AccountProfile {
@@ -331,14 +366,14 @@ export function getAccount(db: DB, id: number): AccountProfile {
   ]
   return { account: toAccount(r), caseRef: r.ref, caseTitle: r.title, conversations: cs, findings, suggestions: suggest(signals), contradictions: cons, matches: cs.flatMap(c => listMatches(db, c.id)), openQuestions }
 }
-export function overview(db: DB, model: Overview['model']): Overview {
+export function overview(db: DB, model: Overview['model'], live: Connectors = new Map()): Overview {
   const conversations = summaries(db)
   const n = (s: string) => conversations.filter(c => c.status === s).length
   const matches = listMatches(db)
   const f = one(db, "SELECT COUNT(*) n, SUM(verification = 'pending') p FROM findings WHERE verification <> 'rejected'")!
   return {
     counts: { active: n('active'), awaiting: n('awaiting_approval'), paused: n('paused'), completed: n('completed'), pendingMatches: matches.filter(m => m.status === 'pending').length, findings: f.n, unverified: f.p ?? 0 },
-    conversations, matches, connections: connections(),
+    conversations, matches, connections: connections(live, p => provenLive(db, p)),
     knots: all(db, "SELECT f.*, m.sent_at FROM findings f JOIN messages m ON m.id = f.message_id WHERE f.verification <> 'rejected' ORDER BY m.sent_at").map(r => ({ findingId: r.id, conversationId: r.conversation_id, kind: r.kind, normalized: r.normalized, value: r.corrected_value ?? r.value, at: r.sent_at })),
     model,
   }

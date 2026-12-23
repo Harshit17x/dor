@@ -88,7 +88,7 @@ const obey = (p: Prompt) => { const next = p.user.split('Next step: ')[1], or = 
 function chat(over = {}, start = true, isTest = true) {
   const db = openDb(':memory:')
   const id = s.getCase(db, s.createCase(db, { ref: 'A', title: 'A', category: 'investment', accounts: [{ platform: 'telegram', handle: '@one' }], scope: { ...scope, ...over }, isTest }, 't')).conversations[0].id
-  if (start) s.control(db, id, 'approve', 't')
+  if (start) s.control(db, id, 'approve', 't', undefined, !isTest)
   return { db, id, say: (t: string) => s.recordMessage(db, id, { author: 'suspect', text: t, delivery: 'received' }), ours: () => s.getDetail(db, id).messages.filter(m => m.author === 'ai').map(m => m.text) }
 }
 test('a safe reply is recorded, and the model\'s claims point at exact words', async () => {

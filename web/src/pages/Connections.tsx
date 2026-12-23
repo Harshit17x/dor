@@ -4,7 +4,7 @@ import { Icon } from '../icons.tsx'
 import { Logo } from '../Logo.tsx'
 import { Loading, Problem } from '../ui.tsx'
 const S = { connected: 'Connected', restricted: 'Restricted', pending: 'Not connected', error: 'Error' }
-const F = { ready: 'Working', planned: 'Not built yet', not_supported: 'Not offered by this platform' }
+const F = { ready: 'Working', built: 'Built, not used live yet', planned: 'Not built yet', not_supported: 'Not offered by this platform' }
 
 export function Connections() {
   const { data, error } = useData<Overview>('/overview')

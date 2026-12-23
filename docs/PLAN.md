@@ -39,7 +39,7 @@ blocked-request test. If it does not beat it, the report says so.
 Two changes from the plan: ordinary code picks the next step, because the small model kept asking for things it already
 had; and the summary is built from saved details, not written by the model. See [training/README.md](../training/README.md).
 
-## Phase 4: Live platforms
+## Phase 4: Live platforms (Instagram built, not yet used with the real service)
 One connector contract. Telegram (Bot API) and Instagram (Instagram Login) working end to end;
 Messenger, WhatsApp and X written and shown with their true status.
 **Needs from the owner:** a Telegram bot token; an Instagram professional account and Meta app.

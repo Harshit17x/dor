@@ -14,7 +14,7 @@ finding stays tied to the exact message it came from.
 | 1. Core and evidence record | Done |
 | 2. Interface | Done |
 | 3. Own model and four agents | Done, on test chats. [Results and limits](training/README.md#results) |
-| 4. Telegram and Instagram | Not started. No platform is connected |
+| 4. Telegram and Instagram | Instagram is built and tested against a pretend Instagram, not the real one. It needs your keys: [setup steps](docs/INSTAGRAM.md). Telegram is not started. No platform is connected |
 | 5. Shop websites | Not started |
 | 6. Reports and export | Not started |
 | 7. Security and submission | Not started. There is no sign-in, so the server accepts local connections only |
@@ -47,6 +47,19 @@ The model runs on this computer and is not stored in git. [training/README.md](t
 (about 30 minutes on an 8 GB M2). Without it, everything except AI replies still works.
 
 To see it: open a test chat that is running and press **Practise with a test scammer**.
+
+## Blind test with volunteers
+
+People you know play the scammer in their own words, using invented details they write on a secret card first. Dor is then
+scored against the card. With Dor running:
+
+```bash
+npm run blind
+```
+
+```bash
+npm run blind -- score
+```
 
 ## Check it
 

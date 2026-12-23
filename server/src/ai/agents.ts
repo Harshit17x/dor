@@ -2,6 +2,7 @@
 // reading (claims and kind of fraud), matching (other chats), replying, and reporting (a plain summary).
 import type { FraudCategory } from '../../../shared/types.ts'
 import type { DB } from '../db.ts'
+import { deliver, platformBlock, type Connectors } from '../deliver.ts'
 import * as store from '../store.ts'
 import { CLUMSY, guard } from './guard.ts'
 import type { Brain } from './local.ts'
@@ -13,18 +14,17 @@ const TRIES = 4
 const turnsOf = (db: DB, id: number): Turn[] => store.getDetail(db, id).messages.filter(m => m.delivery !== 'failed').map(m => ({ who: m.author === 'suspect' ? 'them' : 'you', text: m.text }))
 
 /** Why the AI may not send in this chat right now, or null if it may. Checked before writing and again before sending. */
-export function mayReply(db: DB, id: number, now = Date.now()): string | null {
+export function mayReply(db: DB, id: number, live: Connectors = new Map(), now = Date.now()): string | null {
   const c = store.getDetail(db, id).conversation
   if (c.status !== 'active') return 'The chat is not running.'
   if (c.control !== 'ai') return 'An investigator is replying.'
-  if (!c.simulated) return 'This platform is not connected yet.'
   if (Date.parse(c.scope.expiresAt) < now) return 'The approval period has ended.'
   if (c.repliesUsed >= c.scope.maxReplies) return 'The reply limit has been reached.'
   if (c.lastMessage?.author !== 'suspect') return 'There is nothing to answer.'
-  return null
+  return platformBlock(db, id, live, now)
 }
 
-export function createAgents(db: DB, brain: Brain, changed: () => void) {
+export function createAgents(db: DB, brain: Brain, changed: () => void, live: Connectors = new Map()) {
   const busy = new Set<number>(), again = new Set<number>(), practising = new Set<number>()
 
   async function read(id: number, messageId: number, text: string) {
@@ -38,7 +38,7 @@ export function createAgents(db: DB, brain: Brain, changed: () => void) {
   }
 
   async function reply(id: number, messageId: number) {
-    const stop = mayReply(db, id)
+    const stop = mayReply(db, id, live)
     if (stop) return store.logAgent(db, id, 'reply', messageId, { skipped: stop })
     const d = store.getDetail(db, id), turns = turnsOf(db, id), topics = allowed(d.conversation.scope), lang = language(turns)
     const facts: Fact[] = d.findings.filter(f => f.verification !== 'rejected').map(f => ({ kind: f.kind, value: f.correctedValue ?? f.value }))
@@ -56,9 +56,9 @@ export function createAgents(db: DB, brain: Brain, changed: () => void) {
     if (text === null && held.every(h => h.why.every(w => CLUMSY.has(w)))) { text = standard(next, lang).find(t => !check(t).length) ?? null; standardWording = true }
     if (text !== null) {
       // The investigator may have paused, taken over or received a new message while the model was writing.
-      const now = store.getDetail(db, id), late = mayReply(db, id)
+      const now = store.getDetail(db, id), late = mayReply(db, id, live)
       if (late || now.messages.at(-1)?.id !== messageId) return store.logAgent(db, id, 'reply', messageId, { skipped: late ?? 'A newer message arrived.' })
-      const sent = store.recordMessage(db, id, { author: 'ai', text, delivery: 'simulated' })
+      const sent = await deliver(db, id, 'ai', text, live)
       store.logAgent(db, id, 'reply', messageId, { step: step(next), end: next.action === 'end', sent, held: held.length, standardWording, unknown: missing(facts, topics) })
       if (next.action === 'end') store.control(db, id, 'pause', 'ai')
       return

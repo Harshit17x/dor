@@ -1,4 +1,5 @@
 import type { Connection, Platform } from '../../shared/types.ts'
+import type { Connectors } from './deliver.ts'
 
 const FUNCTIONS = ['Connect and sign in', 'Receive messages', 'Send replies', 'Read history', 'Track delivery', 'Handle attachments', 'Report limits and errors']
 const planned = (unsupported: string[] = []) => FUNCTIONS.map(name => ({ name, state: unsupported.includes(name) ? 'not_supported' as const : 'planned' as const }))
@@ -6,10 +7,17 @@ const planned = (unsupported: string[] = []) => FUNCTIONS.map(name => ({ name, s
 /** Nothing here may say "connected" until a real message has been received and answered. */
 const LIST: { platform: Platform; name: string; summary: string; canStart: boolean; functions: Connection['functions']; needs: string[] }[] = [
   { platform: 'telegram', name: 'Telegram', summary: 'Will be used live. Not built yet.', canStart: false, functions: planned(['Read history']), needs: ['A bot token from BotFather', 'The other person must message the bot first'] },
-  { platform: 'instagram', name: 'Instagram', summary: 'Will be used live. Not built yet.', canStart: false, functions: planned(), needs: ['An Instagram professional account', 'A Meta app set to Live, with messaging permissions', 'Testers added to both the app and the account', 'A public HTTPS address for incoming messages'] },
+  { platform: 'instagram', name: 'Instagram', summary: 'Built, waiting for keys. Steps are in docs/INSTAGRAM.md.', canStart: false, functions: planned(['Read history']).map(f => f.state === 'planned' && f.name !== 'Handle attachments' ? { ...f, state: 'built' as const } : f), needs: ['An Instagram professional account', 'A Meta app set to Live, with messaging permissions', 'Testers added to both the app and the account', 'A public HTTPS address for incoming messages'] },
   { platform: 'whatsapp', name: 'WhatsApp', summary: 'Code will be shown, but not run live.', canStart: false, functions: planned(['Read history']), needs: ['A Meta business app with a WhatsApp number', 'Recipients added to the test list'] },
   { platform: 'messenger', name: 'Messenger', summary: 'Code will be shown, but not run live.', canStart: false, functions: planned(), needs: ['A Facebook Page', 'A Meta app with messaging permission'] },
   { platform: 'x', name: 'X', summary: 'Code will be shown, but not run live.', canStart: true, functions: planned(), needs: ['An X developer account with paid credits'] },
   { platform: 'web', name: 'Shop websites', summary: 'A controlled browser that checks suspicious shops. Not built yet.', canStart: true, functions: planned(['Read history', 'Track delivery']), needs: ['Written permission for each website used'] },
 ]
-export const connections = (): Connection[] => LIST.map(c => ({ ...c, status: 'pending' }))
+export const connections = (live: Connectors, proven: (p: Platform) => boolean): Connection[] => LIST.map(c => {
+  const s = live.get(c.platform)?.status()
+  if (!s) return { ...c, status: 'pending' }
+  if (s.problem) return { ...c, status: 'error', summary: s.problem }
+  if (!s.username) return { ...c, status: 'pending', summary: 'Checking the keys.' }
+  return proven(c.platform) ? { ...c, status: 'connected', summary: `Receiving and answering as @${s.username}.`, functions: c.functions.map(f => f.state === 'built' ? { ...f, state: 'ready' } : f) }
+    : { ...c, status: 'pending', summary: `The keys work for @${s.username}. Waiting for the first real message and reply.` }
+})

@@ -1,4 +1,4 @@
-"""LoRA fine-tune of the top layers of the 4-bit base model, written to fit in 8 GB. `python train.py EXAMPLES TOP_LAYERS [OUT]`
+"""LoRA fine-tune of the top layers of the 4-bit base model, written to fit in 8 GB. `python train.py EXAMPLES TOP_LAYERS [OUT] [BASE]`
 
 mlx-lm's own trainer runs out of memory on this model: in training mode its gated-delta layers use a per-token loop and keep
 every step (ml-explore/mlx-lm issues 1956 and 1206). Here the lower layers are frozen and stay on the fast path, the loop is
@@ -58,13 +58,14 @@ def read(tok, name):
 if __name__ == "__main__":
     count, top = int(sys.argv[1]), int(sys.argv[2])
     out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(HERE, "adapters/dor")
+    base = sys.argv[4] if len(sys.argv) > 4 else "base"
     os.makedirs(out, exist_ok=True); mx.random.seed(7); random.seed(7); mx.set_cache_limit(400 * 1024 * 1024)
-    model, tok = load(os.path.join(HERE, "models/base"))
+    model, tok = load(os.path.join(HERE, "models", base))
     lora = {"rank": 16, "scale": SCALE, "dropout": 0.0}
     model.freeze(); linear_to_lora_layers(model, top, lora)
     body = getattr(model, "language_model", model).model
     cut = len(body.layers) - top
-    json.dump({"fine_tune_type": "lora", "num_layers": top, "lora_parameters": lora}, open(os.path.join(out, "adapter_config.json"), "w"))
+    json.dump({"base": base, "fine_tune_type": "lora", "num_layers": top, "lora_parameters": lora}, open(os.path.join(out, "adapter_config.json"), "w"))
     from mlx_lm.models.base import create_attention_mask
 
     def lower(x):

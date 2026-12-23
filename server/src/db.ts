@@ -69,6 +69,8 @@ export function openDb(path: string): DB {
     CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit
       BEGIN SELECT RAISE(ABORT, 'audit entries cannot be deleted'); END;
   `)
+  // The platform's own id for an account, learned from its first message.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'platform_user_id'").get()) db.exec('ALTER TABLE accounts ADD COLUMN platform_user_id TEXT')
   return db
 }
 

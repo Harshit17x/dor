@@ -21,7 +21,8 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
   const { busy, error, act } = useAction()
   const [stopping, setStopping] = useState(false)
   const [scoping, setScoping] = useState(false)
-  const control = (action: string) => act(() => api(`/conversations/${c.id}/control`, { method: 'POST', body: { action } }))
+  const control = (action: string) => act(() => api(`/conversations/${c.id}/control`, { method: 'POST', body: { action, consent: agreed } }))
+  const [agreed, setAgreed] = useState(false)
   const open = c.status === 'active' || c.status === 'paused'
   const [tab, setTab] = useState<'details' | 'signs' | 'limits'>('details')
   const [hot, setHot] = useState<number | null>(focus)
@@ -44,7 +45,7 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
         {d.ai.summary && <><h3>So far</h3><p className="group pad">{d.ai.summary}</p></>}
         {open && <><h3>Controls</h3><div className="group">
           <Switch label="Chat running" note={c.status === 'active' ? 'Turn off to pause it' : d.ai.finished ? 'The AI finished asking and paused it' : 'Paused'} on={c.status === 'active'} disabled={busy} onChange={() => control(c.status === 'active' ? 'pause' : 'resume')} />
-          <Switch label="AI replies" note={c.control !== 'ai' ? 'You are replying' : o && !o.model.ready ? 'Model not installed' : !c.simulated ? 'Waits until this platform is connected' : 'Turn off to reply yourself'} on={c.control === 'ai'} disabled={busy} onChange={() => control(c.control === 'ai' ? 'takeover' : 'release')} /></div></>}
+          <Switch label="AI replies" note={c.control !== 'ai' ? 'You are replying' : o && !o.model.ready ? 'Model not installed' : d.ai.blocked ? d.ai.blocked : 'Turn off to reply yourself'} on={c.control === 'ai'} disabled={busy} onChange={() => control(c.control === 'ai' ? 'takeover' : 'release')} /></div></>}
         {!d.findings.length && <p className="quiet">Phone numbers, UPI IDs, websites and names appear here as the suspect gives them away.</p>}
         {d.contradictions.map(k => <p className="conflict" key={k.kind}><b>Two different answers for {KIND[k.kind].toLowerCase()}:</b> {k.findings.map(f => f.correctedValue ?? f.value).join(', ')}</p>)}
         {(['money', 'contact', 'identity'] as Family[]).map(fam => { const list = d.findings.filter(f => FAMILY[f.kind] === fam); return list.length > 0 && <section key={fam}><h3>{FAMILY_NAME[fam]}</h3><div className="group">{list.map(f => <Card key={f.id} f={f} matches={matchesOf.get(f.id) ?? []} hot={hot === f.id} setHot={setHot} show={() => { setHot(f.id); show(`w${f.id}`) }} />)}</div></section> })}</>}
@@ -59,8 +60,8 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
     <Split name={c.account.handle} face={s => <Face a={c.account} size={s} />} note={<p><Status s={c.status} /><Link to={`/cases/${c.caseId}`}>{c.caseTitle}</Link></p>}
       end={<Link to={`/accounts/${c.accountId}`} className="circle" aria-label="Account profile" title="Account profile"><Icon name="user" size={19} /></Link>} side={side}>
       {d.messages.length ? <Messages d={d} focus={focus} hot={hot} pick={id => { setTab('details'); setHot(id); setPanel(true); setTimeout(() => bring(document.getElementById(`f${id}`)), 60) }} />
-        : c.status === 'awaiting_approval' ? <div className="empty small"><h2>Start this chat?</h2><p>{c.scope.objective}</p><p className="quiet">Up to {c.scope.maxReplies} replies, until {fmtDay(c.scope.expiresAt)}. Nothing is sent before you approve.</p><button className="btn primary big" disabled={busy} onClick={() => control('approve')}>Approve chat</button></div>
-          : <div className="empty small"><h2>No messages yet</h2><p>Messages appear here as they arrive.</p></div>}
+        : c.status === 'awaiting_approval' ? <div className="empty small"><h2>Start this chat?</h2><p>{c.scope.objective}</p><p className="quiet">Up to {c.scope.maxReplies} replies, until {fmtDay(c.scope.expiresAt)}. {c.simulated ? 'Nothing is sent before you approve.' : 'Dor waits for their first message, and only answers.'}</p>{!c.simulated && <label className="check"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} />This is a test account, or the person agreed to take part</label>}<button className="btn primary big" disabled={busy || (!c.simulated && !agreed)} onClick={() => control('approve')}>Approve chat</button></div>
+          : <div className="empty small"><h2>No messages yet</h2><p>{c.simulated ? 'Messages appear here as they arrive.' : d.ai.blocked ?? 'Messages appear here as they arrive.'}</p></div>}
       {(error || loadError) && <Problem text={(error ?? loadError)!} />}
       {d.ai.held.length > 0 && open && c.control === 'ai' && <p className="held" role="status"><Icon name="shield" size={18} /><span><b>The AI's reply was held back.</b> It {list(d.ai.held)}. Turn off "AI replies" to answer yourself.</span></p>}
       {d.ai.problem && open && <Problem text={`The AI could not reply. ${d.ai.problem}`} />}
