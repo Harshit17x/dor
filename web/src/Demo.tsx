@@ -5,13 +5,13 @@ import { still } from './motion.ts'
 
 type Slot = 'amount' | 'upi' | 'phone'
 const SAY: { who: 'them' | 'ai'; text: string; find?: [Slot, string] }[] = [
-  { who: 'them', text: 'Sir, 40% profit every week. Only Rs 5,000 to start.', find: ['amount', 'Rs 5,000'] },
-  { who: 'ai', text: 'Where should I send the money?' },
-  { who: 'them', text: 'Pay to rk.trade@testupi and send a screenshot.', find: ['upi', 'rk.trade@testupi'] },
-  { who: 'ai', text: 'Can I speak to someone first?' },
-  { who: 'them', text: 'WhatsApp me on +44 7700 900142.', find: ['phone', '+44 7700 900142'] },
+  { who: 'them', text: 'Sir, har hafte 40% profit. Sirf Rs 5,000 se start.', find: ['amount', 'Rs 5,000'] },
+  { who: 'ai', text: 'Paisa kahan bhejna hota hai?' },
+  { who: 'them', text: 'rk.trade@testupi par bhejo, phir screenshot do.', find: ['upi', 'rk.trade@testupi'] },
+  { who: 'ai', text: 'Pehle kisi se phone par baat ho sakti hai?' },
+  { who: 'them', text: 'WhatsApp karo +44 7700 900142 par.', find: ['phone', '+44 7700 900142'] },
 ]
-const SLOTS: { k: Slot; label: string; tone: string }[] = [{ k: 'amount', label: 'Amount asked', tone: 'money' }, { k: 'upi', label: 'UPI ID', tone: 'money' }, { k: 'phone', label: 'Phone number', tone: 'contact' }]
+const SLOTS: { k: Slot; label: string; tone: string }[] = [{ k: 'amount', label: 'Kitna maanga', tone: 'money' }, { k: 'upi', label: 'UPI ID', tone: 'money' }, { k: 'phone', label: 'Phone number', tone: 'contact' }]
 
 /** The whole idea in about ten seconds: a scammer writes, details fly out of the chat, and one of them turns up again elsewhere. Plays once. */
 export function Demo() {
@@ -49,17 +49,17 @@ export function Demo() {
   }, [run])
   return (
     <figure className="demo-wrap">
-      <div className={`demo ${linked ? 'linked' : ''}`} ref={box} role="img" aria-label="Example: a scammer asks for a deposit. The AI asks where to send it. The amount, UPI ID and phone number are saved, and the same UPI ID is found on a second account.">
-        <div className="demo-chat"><header><Face a={{ handle: '@fastgain_desk', platform: 'telegram' }} size={42} /><div><b>@fastgain_desk</b><small>Suspect on Telegram</small></div></header>
+      <div className={`demo ${linked ? 'linked' : ''}`} ref={box} role="img" aria-label="Example: scammer paisa maangta hai. AI poochhta hai kahan bhejna hai. Amount, UPI ID aur phone number save hote hain, aur wahi UPI ID doosre account par bhi milti hai.">
+        <div className="demo-chat"><header><Face a={{ handle: '@fastgain_desk', platform: 'telegram' }} size={42} /><div><b>@fastgain_desk</b><small>Telegram par suspect</small></div></header>
           {SAY.map((m, i) => {
             const [a, z] = m.find ? m.text.split(m.find[1]) : [m.text, '']
             return <p key={i} className={`${m.who} ${i < shown ? 'in' : typing === i ? 'in typing' : ''}`}><span>{a}{m.find && <mark data-from={m.find[0]} className={SLOTS.find(s => s.k === m.find![0])!.tone}>{m.find[1]}</mark>}{z}</span><i /><i /><i /></p>
           })}</div>
-        <div className="demo-found"><header><b>Evidence collected</b></header>
+        <div className="demo-found"><header><b>Saboot jo mila</b></header>
           {SLOTS.map(s => <div key={s.k} className={`slot ${s.tone} ${got.includes(s.k) ? 'full' : ''} ${s.k === 'upi' ? 'shared' : ''}`}><small>{s.label}</small><b data-to={s.k}>{SAY.find(m => m.find?.[0] === s.k)!.find![1]}</b></div>)}
-          <div className="demo-link"><Icon name="matches" size={20} /><p><b>Same UPI ID found again</b>@stepkart.sale on Instagram gave it too.</p></div></div>
+          <div className="demo-link"><Icon name="matches" size={20} /><p><b>Yahi UPI ID phir mili</b>Instagram par @stepkart.sale ne bhi yahi di.</p></div></div>
       </div>
-      <figcaption>Example with invented accounts<button className="btn small ghost" onClick={() => setRun(run + 1)}><Icon name="replay" size={16} />Play again</button></figcaption>
+      <figcaption>Banaye hue accounts ka example<button className="btn small ghost" onClick={() => setRun(run + 1)}><Icon name="replay" size={16} />Phir se dekhein</button></figcaption>
     </figure>
   )
 }

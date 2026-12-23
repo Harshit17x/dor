@@ -1,11 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Platform } from '../../shared/types.ts'
-import { Kite } from './Cast.tsx'
+import { Mark } from './Cast.tsx'
 import { PLATFORM } from './labels.ts'
 import { Logo } from './Logo.tsx'
 import { still } from './motion.ts'
 
-const RING: [Platform, string][] = [['telegram', '40% profit every week, sir'], ['instagram', 'Sale ends tonight, pay now'], ['whatsapp', 'Rate hotels, earn ₹50 a task'], ['x', 'DM me for IPO slots'], ['messenger', 'Loan approved, pay the fee'], ['web', 'UPI only, no cash on delivery']]
+const RING: [Platform, string][] = [['telegram', 'Har hafte 40% profit, sir'], ['instagram', 'Sale aaj raat tak, abhi pay karo'], ['whatsapp', 'Hotel rate karo, ₹50 per task'], ['x', 'IPO slot ke liye DM karo'], ['messenger', 'Loan approved, bas fee bhar do'], ['web', 'Sirf UPI, COD nahi milega']]
 
 /** The platforms circle the headline. Near ones pass in front and larger; now and then one of them rings with a scam message. */
 export function Orbit({ children }: { children: ReactNode }) {
@@ -43,7 +43,7 @@ export function Orbit({ children }: { children: ReactNode }) {
   }, [])
   return (
     <div className="orbit">
-      <div className="ring" ref={ring}><svg className="ring-line" aria-hidden="true"><ellipse cx="50%" cy="50%" rx="calc(50% - 46px)" ry="calc(50% - 62px)" /></svg><span className="ring-mid"><Kite size={84} /></span>
+      <div className="ring" ref={ring}><svg className="ring-line" aria-hidden="true"><ellipse cx="50%" cy="50%" rx="calc(50% - 46px)" ry="calc(50% - 62px)" /><ellipse className="pulse" pathLength="100" cx="50%" cy="50%" rx="calc(50% - 46px)" ry="calc(50% - 62px)" /></svg><span className="ring-mid"><Mark size={84} /></span>
         {RING.map(([p, say]) => <div key={p} className="sat"><span className="shake"><Logo p={p} size={62} /></span><b>{PLATFORM[p]}</b><i aria-hidden="true">{say}</i></div>)}</div>
       <div className="orbit-mid">{children}</div>
     </div>

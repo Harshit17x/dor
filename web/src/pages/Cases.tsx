@@ -13,13 +13,13 @@ export function Cases() {
   if (!data) return error ? <Problem text={error} /> : <Loading />
   return (
     <>
-      <header className="page-head"><div><h1>Cases</h1><p>One case for each complaint. A case holds the suspect accounts and the limits you set.</p></div><Link to="/cases/new" className="btn primary">New case</Link></header>
-      {!data.length && <Empty title="No cases yet"><p>Create one to add a suspect account.</p></Empty>}
+      <header className="page-head"><div><h1>Cases</h1><p>Har complaint ka ek case. Usmein suspect accounts aur aapki set ki hui limits hoti hain.</p></div><Link to="/cases/new" className="btn primary">Naya case</Link></header>
+      {!data.length && <Empty title="Abhi koi case nahi"><p>Suspect account jodne ke liye case banayein.</p></Empty>}
       <ul className="case-grid">{data.map(c => (
         <li key={c.id}><Link to={`/cases/${c.id}`} className="case-card">
           <i className={`tile big ${c.category}`}><Icon name={c.category} size={30} /></i>
-          <h2>{c.title}</h2><p className="quiet">{CATEGORY[c.category]}, opened {fmtDay(c.createdAt)}</p>
-          <p className="case-nums"><span><b>{c.conversations}</b> {c.conversations === 1 ? 'chat' : 'chats'}</span><span><b>{c.findings}</b> details</span>{c.pendingMatches > 0 && <span className="todo">{plural(c.pendingMatches, 'link')} to review</span>}</p>
+          <h2>{c.title}</h2><p className="quiet">{CATEGORY[c.category]}, {fmtDay(c.createdAt)} ko khula</p>
+          <p className="case-nums"><span><b>{c.conversations}</b> chat</span><span><b>{c.findings}</b> detail</span>{c.pendingMatches > 0 && <span className="todo">{plural(c.pendingMatches, 'faisla', 'faisle')} baaki</span>}</p>
           <p className="case-foot"><span>{c.ref}{c.isTest && <TestTag />}</span><span className="stackd">{c.platforms.map(p => <span key={p} title={PLATFORM[p]}><Logo p={p} size={28} /><span className="sr">{PLATFORM[p]}</span></span>)}</span></p>
         </Link></li>))}</ul>
     </>
@@ -32,11 +32,11 @@ export function CasePage({ id }: { id: number }) {
   const c = data.case
   return (
     <>
-      <header className="page-head"><div className="who-head"><i className="tile big"><Icon name={c.category} size={34} /></i><div><h1>{c.title}</h1><p>{CATEGORY[c.category]}, opened {fmtDay(c.createdAt)}. Reference {c.ref}{c.isTest && ' (test data)'}</p></div></div></header>
+      <header className="page-head"><div className="who-head"><i className="tile big"><Icon name={c.category} size={34} /></i><div><h1>{c.title}</h1><p>{CATEGORY[c.category]}, {fmtDay(c.createdAt)} ko khula. Reference {c.ref}{c.isTest && ' (test data)'}</p></div></div></header>
       <div className="two-col">
         <section className="block"><h2>Suspect accounts</h2>
           <ul className="people">{data.conversations.map(v => <li key={v.id}><Face a={v.account} /><span><Link to={`/conversations/${v.id}`}><b>{v.account.handle}</b></Link><small><On p={v.account.platform} />{plural(v.messageCount, 'message')}, {plural(v.findingCount, 'detail')}{v.lastMessage && `, ${ago(v.lastMessage.at)}`}</small></span><Status s={v.status} /><Link to={`/accounts/${v.accountId}`} className="btn small ghost">Profile</Link></li>)}</ul></section>
-        <aside className="block"><h2>Background</h2><p>{c.background || 'No background was given.'}</p>{c.priorRefs && <><h3>Earlier references</h3><p>{c.priorRefs}</p></>}</aside>
+        <aside className="block"><h2>Background</h2><p>{c.background || 'Koi background nahi diya gaya.'}</p>{c.priorRefs && <><h3>Purane references</h3><p>{c.priorRefs}</p></>}</aside>
       </div>
     </>
   )
@@ -60,24 +60,24 @@ export function NewCase() {
   }
   return (
     <>
-      <header className="page-head"><div><h1>New case</h1><p>Nothing is sent when you create a case. You approve each chat separately.</p></div></header>
+      <header className="page-head"><div><h1>Naya case</h1><p>Case banane se koi message nahi jaata. Har chat aap alag se approve karte hain.</p></div></header>
       <form className="form case-form" onSubmit={save}>
-        <fieldset><legend>What was reported</legend>
-          <div className="two"><label>Case or complaint reference<input name="ref" required placeholder="TEST-2026-060" /></label><label>Suspected type<select name="category" defaultValue="investment">{(Object.keys(CATEGORY) as FraudCategory[]).map(k => <option key={k} value={k}>{k === 'other' ? 'Other financial fraud' : CATEGORY[k]}</option>)}</select></label></div>
-          <label>Title<input name="title" required /></label><label>Background<textarea name="background" rows={3} /></label><label>Earlier complaint references<input name="prior" /></label></fieldset>
+        <fieldset><legend>Kya report hua</legend>
+          <div className="two"><label>Case ya complaint reference<input name="ref" required placeholder="TEST-2026-060" /></label><label>Kis tarah ka fraud lagta hai<select name="category" defaultValue="investment">{(Object.keys(CATEGORY) as FraudCategory[]).map(k => <option key={k} value={k}>{k === 'other' ? 'Koi aur financial fraud' : CATEGORY[k]}</option>)}</select></label></div>
+          <label>Title<input name="title" required /></label><label>Background<textarea name="background" rows={3} /></label><label>Purani complaints ke reference<input name="prior" /></label></fieldset>
         <fieldset><legend>Suspect accounts</legend>
           {rows.map((r, i) => <div className="acc-row" key={i}><label>Platform<select value={r.platform} onChange={e => set(i, { platform: e.target.value as Platform })}>{(Object.keys(PLATFORM) as Platform[]).map(p => <option key={p} value={p}>{PLATFORM[p]}</option>)}</select></label>
-            <label>{r.platform === 'web' ? 'Website address' : 'Username, number or profile'}<input value={r.handle} required onChange={e => set(i, { handle: e.target.value })} /></label>
+            <label>{r.platform === 'web' ? 'Website ka address' : 'Username, number ya profile'}<input value={r.handle} required onChange={e => set(i, { handle: e.target.value })} /></label>
             {rows.length > 1 && <button type="button" className="btn ghost" aria-label={`Remove account ${i + 1}`} onClick={() => setRows(rows.filter((_, k) => k !== i))}><Icon name="cross" /></button>}</div>)}
-          <button type="button" className="btn small" onClick={() => setRows([...rows, { platform: 'instagram', handle: '' }])}><Icon name="plus" size={15} />Add another account</button></fieldset>
-        <fieldset><legend>What the AI may do</legend>
-          <label>What should it find out?<textarea name="objective" rows={2} required placeholder="Learn where payments are sent." /></label>
-          <div className="two"><label>Most replies it may send<input name="max" type="number" min={1} max={200} defaultValue={20} required /></label><label>Stop on<input name="until" type="date" defaultValue={in14} required /></label></div>
-          <label>Topics it may talk about, one per line<textarea name="topics" rows={3} /></label>
-          <p className="quiet">It never asks for passwords or OTPs, never pays, and never contacts an account that is not listed here.</p>
-          <label className="check"><input type="checkbox" name="test" defaultChecked />This is a test case with invented accounts</label></fieldset>
+          <button type="button" className="btn small" onClick={() => setRows([...rows, { platform: 'instagram', handle: '' }])}><Icon name="plus" size={15} />Ek aur account jodein</button></fieldset>
+        <fieldset><legend>AI kya kar sakta hai</legend>
+          <label>Kya pata karna hai?<textarea name="objective" rows={2} required placeholder="Paisa kahan jaata hai, ye pata karo." /></label>
+          <div className="two"><label>Zyada se zyada kitne reply<input name="max" type="number" min={1} max={200} defaultValue={20} required /></label><label>Kis din band ho<input name="until" type="date" defaultValue={in14} required /></label></div>
+          <label>Kin baaton par bol sakta hai, har line mein ek<textarea name="topics" rows={3} /></label>
+          <p className="quiet">Ye password ya OTP kabhi nahi maangta, paisa kabhi nahi bhejta, aur jo account yahan nahi hai usse kabhi baat nahi karta.</p>
+          <label className="check"><input type="checkbox" name="test" defaultChecked />Ye test case hai, accounts banaye hue hain</label></fieldset>
         {error && <Problem text={error} />}
-        <div className="row-end"><Link to="/cases" className="btn">Cancel</Link><button className="btn primary" disabled={busy}>Create case</button></div>
+        <div className="row-end"><Link to="/cases" className="btn">Rehne dein</Link><button className="btn primary" disabled={busy}>Case banayein</button></div>
       </form>
     </>
   )

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ConversationStatus, FraudSuggestion, Message, Platform } from '../../shared/types.ts'
-import { CATEGORY, PLATFORM, STATUS } from './labels.ts'
+import { CATEGORY, PLATFORM, say, STATUS } from './labels.ts'
 import { Logo } from './Logo.tsx'
 
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><h2>{title}</h2>{children}</div>
-export const Loading = () => <div className="loading" role="status"><i /><i /><i /><span className="sr">Loading</span></div>
+export const Loading = () => <div className="loading" role="status"><i /><i /><i /><span className="sr">Load ho raha hai</span></div>
 export const Problem = ({ text }: { text: string }) => <p className="problem" role="alert">{text}</p>
 export const Status = ({ s }: { s: ConversationStatus }) => <span className={`status ${s}`}><i />{STATUS[s]}</span>
 export const On = ({ p }: { p: Platform }) => <span className="on"><Logo p={p} size={20} />{PLATFORM[p]}</span>
@@ -35,18 +35,18 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
 }
 
 export function Pattern({ list, messages, onPick }: { list: FraudSuggestion[]; messages?: Message[]; onPick?: (id: number) => void }) {
-  if (!list.length) return <p className="quiet">No signs of fraud in the messages so far.</p>
+  if (!list.length) return <p className="quiet">Abhi tak messages mein fraud ka koi nishaan nahi mila.</p>
   const main = list.find(l => l.category !== 'other')
   return (
     <div className="pattern">
-      <p>{main ? <>Looks like <strong>{CATEGORY[main.category].toLowerCase()}</strong>. This is a suggestion for you to check.</> : 'Only general pressure tactics so far.'}</p>
+      <p>{main ? <>Ye <strong>{CATEGORY[main.category]}</strong> lag raha hai. Ye sirf suggestion hai, aap check karein.</> : 'Abhi tak sirf dabaav daalne wali baatein hain.'}</p>
       <ul>{list.map(s => (
         <li key={s.category}>
           <div className="pattern-row"><span>{CATEGORY[s.category]}</span><span>{s.signals.length}</span></div>
           <div className="meter"><i style={{ width: `${s.share * 100}%` }} className={s === main ? 'main' : ''} /></div>
           {[...new Map(s.signals.map(x => [x.label, x])).values()].map(x => {
             const m = messages?.find(k => k.id === x.messageId)
-            return <button key={x.id} className="reason" disabled={!onPick} onClick={() => onPick?.(x.messageId)}>{x.label}{m && <em>“{m.text.slice(x.start, x.end)}”</em>}</button>
+            return <button key={x.id} className="reason" disabled={!onPick} onClick={() => onPick?.(x.messageId)}>{say(x.label)}{m && <em>“{m.text.slice(x.start, x.end)}”</em>}</button>
           })}
         </li>))}
       </ul>

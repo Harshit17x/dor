@@ -1,5 +1,5 @@
-/** Kite season over the rooftops. Every shape is drawn here in code. */
-const KITES = [[150, 150, 1.15, '#2F6BFF', '#1D4FD6', -14], [392, 62, .72, '#FFFFFF', '#F3E3D0', 12], [640, 46, .62, '#12A46B', '#0B8154', -8], [905, 52, .8, '#E0336E', '#B91F55', 16], [1110, 74, .66, '#FFFFFF', '#FFE2A8', -18], [1312, 168, 1.2, '#7C3AED', '#5F22C4', 12], [60, 420, .7, '#E0336E', '#B91F55', 14], [1392, 470, .74, '#12A46B', '#0B8154', -12]] as const
+import { useEffect, useRef } from 'react'
+/** Night watch over the rooftops: a radar sweeps, Hindi letters fall like code, and shield kites keep guard. Every shape is drawn here in code. */
 function roofs(seed: number, base: number, tall: number, floor: number) {
   let x = -20, h = seed, d = '', bits: [number, number][] = []
   const rnd = () => (h = (h * 16807) % 2147483647) / 2147483647
@@ -15,14 +15,29 @@ function roofs(seed: number, base: number, tall: number, floor: number) {
   }
   return { d, bits }
 }
-const FAR = roofs(77, 640, 70, 900), NEAR = roofs(4211, 770, 90, 900)
-export const Sky = () => (
-  <svg className="sky" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <path fill="#FFC64A" d="M0 0h1440v900H0z" /><path fill="#FFB347" d="M0 210c240-40 420 30 720 0s480-30 720 10v690H0z" /><path fill="#FF9A56" d="M0 370c300 40 520-30 800 0s420 20 640-10v540H0z" /><path fill="#FA7D65" d="M0 510c260-30 480 20 760 0s460-20 680 10v380H0z" />
-    <circle cx="1130" cy="420" r="150" fill="#FFE9B0" /><circle cx="1130" cy="420" r="190" fill="#FFE9B0" opacity=".28" />
-    <g fill="#FFF3DC" className="clouds"><path d="M60 270h190a26 26 0 0 0 0-52h-20a44 44 0 0 0-82-14 34 34 0 0 0-56 20H60a23 23 0 0 0 0 46z" /><path d="M1250 330h210a24 24 0 0 0 0-48h-36a40 40 0 0 0-76-10 30 30 0 0 0-48 14h-50a22 22 0 0 0 0 44z" opacity=".85" /><path d="M520 130h150a20 20 0 0 0 0-40h-22a34 34 0 0 0-64-8 26 26 0 0 0-40 12h-24a18 18 0 0 0 0 36z" opacity=".7" /></g>
-    <path d={FAR.d} fill="#A83F63" /><path d={NEAR.d} fill="#4A1942" />
-    <g fill="#FFC64A">{NEAR.bits.map(([x, y], i) => <rect key={i} x={x} y={y} width="9" height="13" rx="1.500" className="lamp" style={{ animationDelay: `${(i * 37) % 60 / 10}s` }} />)}</g>
-    {KITES.map(([x, y, s, a, b, r], i) => <g key={i} transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}><g className="fly-kite" style={{ animationDelay: `${-i * 1.7}s`, animationDuration: `${6 + i % 3 * 1.4}s` }}><path d="M0 50l12 22h-24z" fill={b} /><path d="M0-52 46 0 0 54-46 0z" fill={a} /><path d="M0-52 46 0 0 54z" fill={b} /><path d="M-46 0C-26-30 26-30 46 0M0-52V54" fill="none" stroke="#1b1b1e" strokeOpacity=".28" strokeWidth="2.500" /></g></g>)}
+const FAR = roofs(77, 660, 70, 900), NEAR = roofs(4211, 780, 90, 900)
+// The falling columns spell real words: evidence, scam, careful, check, thread, guard, 1930 (the cybercrime helpline), beware. The middle ones are faint, to keep text readable.
+const WORDS = [['स', 'बू', 'त'], ['ठ', 'गी'], ['सा', 'व', 'धा', 'न'], ['जाँ', 'च'], ['डो', 'र'], ['प', 'ह', 'रा'], ['१', '०', '९', '३', '०'], ['ख', 'ब', 'र', 'दा', 'र']]
+const RAIN = Array.from({ length: 18 }, (_, i) => ({ x: 40 + i * 80, letters: [0, 1, 2, 3].flatMap(k => WORDS[(i * 5 + k * 3) % WORDS.length]).slice(0, 13), s: 13 + (i * 7) % 11, d: -(i * 5.3) % 24, o: (.18 + (i * 3 % 5) * .08) * (i > 4 && i < 13 ? .35 : 1) }))
+const KITES = [[150, 170, 1.1, '#1FE58D', '#0CBF70', -14], [420, 88, .66, '#FFFFFF', '#CFE6DA', 12], [905, 70, .72, '#FF9933', '#E07A12', 16], [1330, 150, 1.05, '#1FE58D', '#0CBF70', 12], [66, 470, .66, '#FF9933', '#E07A12', 14], [1386, 500, .7, '#FFFFFF', '#CFE6DA', -12]] as const
+const BLIPS = [[-70, -96, 0], [104, -38, 1.3], [48, 112, 2.6], [-128, 52, 3.900]] as const
+export function Sky() {
+  const ref = useRef<SVGSVGElement>(null)
+  // Nothing moves while it is off the screen.
+  useEffect(() => { const v = new IntersectionObserver(([e]) => ref.current?.classList.toggle('resting', !e.isIntersecting)); v.observe(ref.current!); return () => v.disconnect() }, [])
+  return (
+  <svg ref={ref} className="sky resting" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#010503" /><stop offset=".6" stopColor="#042617" /><stop offset="1" stopColor="#0A5636" /></linearGradient>
+      <linearGradient id="sweep" x1="1" y1="0" x2="0" y2=".6"><stop offset="0" stopColor="#1FE58D" stopOpacity=".6" /><stop offset="1" stopColor="#1FE58D" stopOpacity="0" /></linearGradient></defs>
+    <path fill="url(#night)" d="M0 0h1440v900H0z" />
+    <g className="rain" fill="#1FE58D">{RAIN.map(c => <g key={c.x} opacity={c.o} style={{ animationDuration: `${c.s}s`, animationDelay: `${c.d}s` }}>{c.letters.map((l, i) => <text key={i} x={c.x} y={i * 42} textAnchor="middle" fontSize="26" fill={i === c.letters.length - 1 ? '#fff' : undefined}>{l}</text>)}</g>)}</g>
+    <g transform="translate(1236 300) scale(.86)"><circle r="196" fill="#02110A" fillOpacity=".72" /><g fill="none" stroke="#1FE58D" strokeOpacity=".42" strokeWidth="1.500"><circle r="196" /><circle r="132" /><circle r="68" /><path d="M-196 0H196M0-196V196" strokeOpacity=".22" /></g>
+      <circle r="208" fill="none" stroke="#1FE58D" strokeOpacity=".5" strokeWidth="7" strokeDasharray="1.500 11.660" />
+      <path className="sweep" d="M0 0V-196A196 196 0 0 1 196 0z" fill="url(#sweep)" />
+      {BLIPS.map(([x, y, d]) => <g key={d} className="blip" style={{ animationDelay: `${d}s` }}><circle cx={x} cy={y} r="6" fill="#FF9933" /><circle cx={x} cy={y} r="14" fill="none" stroke="#FF9933" strokeWidth="2" /></g>)}</g>
+    <path d={FAR.d} fill="#063F28" /><path d={NEAR.d} fill="#010A06" />
+    <g fill="#1FE58D">{NEAR.bits.map(([x, y], i) => <rect key={i} x={x} y={y} width="9" height="13" rx="1.500" fill={i % 5 ? undefined : '#FF9933'} className="lamp" style={{ animationDelay: `${(i * 37) % 60 / 10}s` }} />)}</g>
+    {KITES.map(([x, y, s, a, b, r], i) => <g key={i} transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`}><g className="fly-kite" style={{ animationDelay: `${-i * 1.7}s`, animationDuration: `${6 + i % 3 * 1.4}s` }}><path d="M0 48l12 20h-24z" fill={b} /><path d="M0-52 46-14C38 18 24 38 0 54-24 38-38 18-46-14z" fill={a} /><path d="M0-52 46-14C38 18 24 38 0 54z" fill={b} /><path d="M-9-6v-7a9 9 0 0 1 18 0v7m-22 0h26v20h-26z" fill="none" stroke="#02140B" strokeWidth="4" strokeLinejoin="round" /></g></g>)}
   </svg>
 )
+}

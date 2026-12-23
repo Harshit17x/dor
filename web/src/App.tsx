@@ -16,22 +16,22 @@ import { Empty } from './ui.tsx'
 export function App() {
   const at = usePath().split('?')[0], path = at === '/' && framed ? '/dashboard' : at
   const first = path === '/'
-  useEffect(() => { if (first) document.title = 'Dor: evidence from scam chats' }, [first])
-  return <><a className="skip" href="#main">Skip to content</a>{first ? <Landing /> : <Product path={path} />}</>
+  useEffect(() => { if (first) document.title = 'Dor: scam chat se saboot' }, [first])
+  return <><a className="skip" href="#main">Seedha content par jayein</a>{first ? <Landing /> : <Product path={path} />}</>
 }
 
 function Product({ path }: { path: string }) {
   const o = useData<Overview>('/overview')
   const seg = path.split('/').filter(Boolean)
   const id = Number(seg[1])
-  let page = <Empty title="This page does not exist"><Link to="/dashboard" className="btn">Go to Dor</Link></Empty>, title = 'Not found', chat = false
-  if (seg[0] === 'dashboard') { page = <Dashboard o={o.data} error={o.error} />; title = 'Summary'; chat = true }
+  let page = <Empty title="Ye page nahi hai"><Link to="/dashboard" className="btn">Dor par jayein</Link></Empty>, title = 'Nahi mila', chat = false
+  if (seg[0] === 'dashboard') { page = <Dashboard o={o.data} error={o.error} />; title = 'Haal'; chat = true }
   else if (seg[0] === 'conversations' && id) { page = <ConversationPage key={id} id={id} />; title = 'Chat'; chat = true }
-  else if (seg[0] === 'cases' && seg[1] === 'new') { page = <NewCase />; title = 'New case' }
+  else if (seg[0] === 'cases' && seg[1] === 'new') { page = <NewCase />; title = 'Naya case' }
   else if (seg[0] === 'cases' && id) { page = <CasePage key={id} id={id} />; title = 'Case' }
   else if (seg[0] === 'cases' && !seg[1]) { page = <Cases />; title = 'Cases' }
   else if (seg[0] === 'accounts' && id) { page = <AccountPage key={id} id={id} />; title = 'Account profile' }
-  else if (seg[0] === 'matches') { page = <Matches />; title = 'Linked accounts' }
+  else if (seg[0] === 'matches') { page = <Matches />; title = 'Jude hue accounts' }
   else if (seg[0] === 'connections') { page = <Connections />; title = 'Platforms' }
   else if (seg[0] === 'record') { page = <RecordPage />; title = 'Activity log' }
   useEffect(() => { document.title = `${title} · Dor` }, [title])

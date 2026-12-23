@@ -43,7 +43,8 @@ export function createAgents(db: DB, brain: Brain, changed: () => void, live: Co
     const d = store.getDetail(db, id), turns = turnsOf(db, id), topics = allowed(d.conversation.scope), lang = language(turns)
     const facts: Fact[] = d.findings.filter(f => f.verification !== 'rejected').map(f => ({ kind: f.kind, value: f.correctedValue ?? f.value }))
     const theirs = turns.filter(t => t.who === 'them').map(t => t.text), ours = turns.filter(t => t.who === 'you').map(t => t.text)
-    const next = plan(facts, topics, turns), category = store.getCase(db, d.conversation.caseId).case.category
+    const next = plan(facts, topics, turns), known = store.getCase(db, d.conversation.caseId).case.category
+    const category = known === 'other' ? d.ai.type ?? known : known // No type on the case: use what the AI read.
     const prompt = replyPrompt({ plan: next, category, turns, lang }), held: { text: string; why: string[] }[] = []
     const check = (text: string) => guard({ reply: text, lang, topics, theirs, ours, plan: next })
     let text: string | null = null, standardWording = false

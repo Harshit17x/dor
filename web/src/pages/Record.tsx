@@ -5,8 +5,8 @@ import { fmtFull } from '../labels.ts'
 import { Icon } from '../icons.tsx'
 import { Loading, Problem, useAction } from '../ui.tsx'
 
-const SAID: Record<string, string> = { 'case.created': 'Case created', 'conversation.approve': 'Chat approved', 'conversation.pause': 'Chat paused', 'conversation.resume': 'Chat resumed', 'conversation.takeover': 'Taken over by investigator', 'conversation.release': 'Handed back to AI', 'conversation.stop': 'Chat stopped', 'scope.authorized': 'New limits approved', 'message.received': 'Message received', 'message.sent': 'Message sent', 'finding.recorded': 'Detail recorded', 'finding.accepted': 'Detail accepted', 'finding.rejected': 'Detail rejected', 'finding.pending': 'Detail reopened', 'finding.corrected': 'Detail corrected', 'match.suggested': 'Possible link found', 'match.accepted': 'Accounts linked', 'match.rejected': 'Marked not related', 'match.pending': 'Link reopened', 'reply.held': 'AI reply held back', 'message.attempted': 'Sending started', 'message.ignored': 'Message from an unlisted account ignored', 'message.unsent': 'Suspect took a message back', 'account.recognised': 'Account recognised by its first message' }
-const WHO: Record<string, string> = { extraction: 'found automatically', matching: 'found automatically', correlation: 'found automatically', platform: 'from the suspect', ai: 'by the AI', guard: 'by the safety guard', investigator: 'by you', 'test setup': 'test setup' }
+const SAID: Record<string, string> = { 'case.created': 'Case bana', 'conversation.approve': 'Chat approve hui', 'conversation.pause': 'Chat roki gayi', 'conversation.resume': 'Chat phir chalu hui', 'conversation.takeover': 'Investigator ne chat sambhali', 'conversation.release': 'Chat wapas AI ko di', 'conversation.stop': 'Chat band hui', 'scope.authorized': 'Nayi limits approve hui', 'message.received': 'Message aaya', 'message.sent': 'Message gaya', 'finding.recorded': 'Detail save hui', 'finding.accepted': 'Detail sahi bataya', 'finding.rejected': 'Detail galat bataya', 'finding.pending': 'Detail phir se kholi', 'finding.corrected': 'Detail theek ki', 'match.suggested': 'Shayad jude hue accounts mile', 'match.accepted': 'Accounts jode gaye', 'match.rejected': 'Accounts alag bataye', 'match.pending': 'Faisla wapas liya', 'reply.held': 'AI reply roka gaya', 'message.attempted': 'Bhejna shuru hua', 'message.ignored': 'List se bahar ke account ka message chhoda', 'message.unsent': 'Suspect ne message wapas liya', 'account.recognised': 'Pehle message se account pehchana' }
+const WHO: Record<string, string> = { extraction: 'apne aap mila', matching: 'apne aap mila', correlation: 'apne aap mila', platform: 'suspect se', ai: 'AI ne', guard: 'safety guard ne', investigator: 'aapne', 'test setup': 'test setup' }
 interface Check { ok: boolean; messages: number; audit: number; brokenAt: string | null }
 export function RecordPage() {
   const { data, error } = useData<AuditEntry[]>('/audit')
@@ -15,12 +15,12 @@ export function RecordPage() {
   if (!data) return error ? <Problem text={error} /> : <Loading />
   return (
     <>
-      <header className="page-head"><div><h1>Activity log</h1><p>Everything the AI or an investigator did, newest first. If anyone changes an old entry, the check will show it.</p></div>
-        <button className="btn primary" disabled={busy} onClick={() => { setR(null); void act(async () => setR(await api<Check>('/audit/verify'))) }}><Icon name="shield" />Check for changes</button></header>
+      <header className="page-head"><div><h1>Activity log</h1><p>AI ya investigator ne jo bhi kiya, sabse naya upar. Kisi ne purani entry badli to check mein dikh jayega.</p></div>
+        <button className="btn primary" disabled={busy} onClick={() => { setR(null); void act(async () => setR(await api<Check>('/audit/verify'))) }}><Icon name="shield" />Badlaav check karein</button></header>
       {failed && <Problem text={failed} />}
-      {r && <p className={`verdict ${r.ok ? 'ok' : 'bad'}`} role="status"><Icon name={r.ok ? 'check' : 'cross'} />{r.ok ? `Nothing was changed. ${r.messages} messages and ${r.audit} log entries were checked.` : `The record was changed. The first mismatch is at ${r.brokenAt}.`}</p>}
-      <ol className={`chain ${r ? (r.ok ? "sound" : "broken") : ""}`}>{data.map((a, i) => <li key={a.id} style={{ ["--i" as string]: Math.min(i, 40) }}><i /><div><b>{SAID[a.action] ?? a.action}</b><span>{a.target.replace('finding', 'detail').replace('conversation', 'chat').replace('match', 'link')}, {WHO[a.actor] ?? `by ${a.actor}`}</span></div><time>{fmtFull(a.at)}</time><code title={`SHA-256 ${a.hash}`}>{a.hash.slice(0, 10)}</code></li>)}</ol>
-      {data.length >= 200 && <p className="quiet">Showing the latest 200 entries.</p>}
+      {r && <p className={`verdict ${r.ok ? 'ok' : 'bad'}`} role="status"><Icon name={r.ok ? 'check' : 'cross'} />{r.ok ? `Kuch nahi badla. ${r.messages} messages aur ${r.audit} log entries check hui.` : `Record badla gaya hai. Pehli gadbad yahan hai: ${r.brokenAt}.`}</p>}
+      <ol className={`chain ${r ? (r.ok ? "sound" : "broken") : ""}`}>{data.map((a, i) => <li key={a.id} style={{ ["--i" as string]: Math.min(i, 40) }}><i /><div><b>{SAID[a.action] ?? a.action}</b><span>{a.target.replace('finding', 'detail').replace('conversation', 'chat').replace('match', 'link')}, {WHO[a.actor] ?? a.actor}</span></div><time>{fmtFull(a.at)}</time><code title={`SHA-256 ${a.hash}`}>{a.hash.slice(0, 10)}</code></li>)}</ol>
+      {data.length >= 200 && <p className="quiet">Sabse nayi 200 entries dikh rahi hain.</p>}
     </>
   )
 }

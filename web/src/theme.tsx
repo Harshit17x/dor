@@ -25,7 +25,7 @@ export function useTheme() {
 export function ThemeToggle() {
   const { theme, toggle } = useTheme(), next = theme === 'dark' ? 'light' : 'dark'
   return (
-    <button className="circle theme" onClick={toggle} aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`}>
+    <button className="circle theme" onClick={toggle} aria-label={next === 'dark' ? 'Dark theme lagayein' : 'Light theme lagayein'} title={next === 'dark' ? 'Dark theme lagayein' : 'Light theme lagayein'}>
       <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" className={theme}>
         <mask id="bite"><rect width="24" height="24" fill="#fff" /><circle className="bite" cx="17" cy="8" r="6.500" fill="#000" /></mask>
         <circle className="body" cx="12" cy="12" r="5" fill="currentColor" mask="url(#bite)" />

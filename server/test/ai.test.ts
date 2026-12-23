@@ -142,3 +142,11 @@ test('a full practice chat asks each thing until it is answered, then ends and p
   assert.ok(replies.length > 5); for (const r of new Set(replies)) assert.ok(replies.filter(x => x === r).length <= 3, r)
   if (!d.ai.held.length) { assert.equal(d.conversation.status, 'paused'); assert.equal(d.ai.finished, true) }
 })
+
+test('a case without a known type uses the type the AI read', async () => {
+  const db = openDb(':memory:'), c = s.createCase(db, { ref: 'O', title: 'O', category: 'other', accounts: [{ platform: 'telegram', handle: '@o' }], scope: { objective: 'x', maxReplies: 5, expiresAt: '2099-01-01T00:00:00Z', topics: [] }, isTest: true }, 't'), id = s.getCase(db, c).conversations[0].id, asked: string[] = []
+  s.control(db, id, 'approve', 't'); s.recordMessage(db, id, { author: 'suspect', text: 'Need money today?', delivery: 'received' })
+  const brain = { ready: () => true, note: () => '', close() {}, ask: async (p: { system: string; user: string }) => { if (p.system.startsWith('You write')) { asked.push(p.user); return 'Hello. How does it work?' } return p.system.startsWith('Read the chat') ? 'loan' : 'none' } }
+  await createAgents(db, brain, () => {}).handle(id)
+  assert.match(asked[0], /^About: a loan/)
+})
