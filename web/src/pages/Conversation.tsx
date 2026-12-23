@@ -24,7 +24,7 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
   return (
     <div className="conv">
       <header className="conv-head">
-        <Weave seed={c.account.handle} size={44} />
+        <Weave seed={c.account.handle} size={56} />
         <div className="conv-title">
           <h1>{c.account.handle}</h1>
           <p><On p={c.account.platform} /><Link to={`/cases/${c.caseId}`}>{c.caseTitle}</Link><Status s={c.status} />{c.simulated && <TestTag />}</p>
@@ -42,20 +42,20 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
       </header>
       {(error || loadError) && <Problem text={(error ?? loadError)!} />}
       <div className="conv-body">
-        <section className="card talk">
+        <section className="talk">
           {d.messages.length ? <Threads d={d} focus={focus} />
             : <div className="empty small"><h2>{c.status === 'awaiting_approval' ? 'Waiting for your approval' : 'No messages yet'}</h2><p>{c.status === 'awaiting_approval' ? 'Check the objective and limits on the right. Nothing is sent before you approve.' : 'Messages appear here as they arrive.'}</p></div>}
           {open && <Composer d={d} />}
         </section>
         <aside className="about">
-          <section className="card"><div className="card-head"><h2>Approved scope</h2>{c.status !== 'completed' && c.status !== 'failed' && <button className="btn small ghost" onClick={() => setScoping(true)}>Change</button>}</div>
+          <section className="block"><div className="card-head"><h2>Approved scope</h2>{c.status !== 'completed' && c.status !== 'failed' && <button className="btn small ghost" onClick={() => setScoping(true)}>Change</button>}</div>
             <p>{c.scope.objective}</p>
             <div className="meter" role="meter" aria-valuemin={0} aria-valuemax={c.scope.maxReplies} aria-valuenow={c.repliesUsed} aria-label="AI replies used"><i style={{ width: `${Math.min(100, c.repliesUsed / c.scope.maxReplies * 100)}%` }} /></div>
             <p className="quiet">{c.repliesUsed} of {c.scope.maxReplies} AI replies used. Ends {fmtDay(c.scope.expiresAt)}.</p>
             {c.scope.topics.length > 0 && <ul className="topics">{c.scope.topics.map(t => <li key={t}>{t}</li>)}</ul>}
           </section>
-          <section className="card"><h2>Fraud pattern</h2><Pattern list={d.suggestions} messages={d.messages} onPick={showMessage} /></section>
-          {d.contradictions.map(k => <section className="card conflict" key={k.kind}><h2>Conflicting {KIND[k.kind].toLowerCase()}</h2><ul>{k.findings.map(f => <li key={f.id}><button className="reason" onClick={() => showMessage(f.messageId)}>{f.correctedValue ?? f.value}</button></li>)}</ul></section>)}
+          <section className="block"><h2>Fraud pattern</h2><Pattern list={d.suggestions} messages={d.messages} onPick={showMessage} /></section>
+          {d.contradictions.map(k => <section className="block conflict" key={k.kind}><h2>Conflicting {KIND[k.kind].toLowerCase()}</h2><ul>{k.findings.map(f => <li key={f.id}><button className="reason" onClick={() => showMessage(f.messageId)}>{f.correctedValue ?? f.value}</button></li>)}</ul></section>)}
         </aside>
       </div>
       {stopping && <Dialog title="Stop this conversation?" onClose={() => setStopping(false)}><p>No more replies will be sent, and it cannot be restarted. The record is kept.</p><div className="row-end"><button className="btn" onClick={() => setStopping(false)}>Keep going</button><button className="btn danger" disabled={busy} onClick={async () => { await control('stop'); setStopping(false) }}>Stop conversation</button></div></Dialog>}
@@ -142,9 +142,10 @@ function Threads({ d, focus }: { d: ConversationDetail; focus: number | null }) 
         if (!mark || !card) continue
         const rects = mark.getClientRects(), r = rects[rects.length - 1]
         if (!r) continue
-        const y = r.bottom - base.top + 1.5, h = card.offsetHeight
+        // Messages slide in, so measure inside the message and add its resting place.
+        const li = mark.closest('li')!, y = r.bottom - li.getBoundingClientRect().top + li.offsetTop + 1.5, h = card.offsetHeight
         const top = Math.max(bottom, y - h / 2); bottom = top + h + 8
-        next[f.id] = top
+        next[f.id] = top - (card.offsetParent as HTMLElement).offsetTop // cards are placed inside their own column
         const left = card.getBoundingClientRect().left - base.left, cy = top + Math.min(20, h / 2)
         if (left > edge) out.push({ id: f.id, f, d: `M${r.left - base.left} ${y}H${edge}C${edge + (left - edge) * .55} ${y} ${left - (left - edge) * .55} ${cy} ${left} ${cy}` })
       }
@@ -170,8 +171,10 @@ function Threads({ d, focus }: { d: ConversationDetail; focus: number | null }) 
     <div className="threads-scroll" tabIndex={0} aria-label="Messages and findings">
       <div className="threads" ref={area} style={{ minHeight: height }}>
         <svg className="threads-svg" aria-hidden="true">{lines.map((l, i) => {
-          const fresh = !known.current.has(l.id); if (fresh) setTimeout(() => known.current.add(l.id), 1200)
-          return <path key={l.id} d={l.d} pathLength={l.f.basis === 'observed' && fresh ? 1 : undefined} className={`thread ${FAMILY[l.f.kind]} ${l.f.basis} ${l.f.verification} ${fresh ? 'fresh' : ''} ${hot === l.id ? 'hot' : hot ? 'dim' : ''}`} style={fresh ? { animationDelay: `${Math.min(i, 12) * 60}ms` } : undefined} />
+          const fresh = !known.current.has(l.id); if (fresh) setTimeout(() => known.current.add(l.id), 2600)
+          const lit = hot === l.id
+          return <g key={l.id}><path d={l.d} pathLength={l.f.basis === 'observed' && fresh ? 1 : undefined} className={`thread ${FAMILY[l.f.kind]} ${l.f.basis} ${l.f.verification} ${fresh ? 'fresh' : ''} ${hot === l.id ? 'hot' : hot ? 'dim' : ''}`} style={fresh ? { animationDelay: `${250 + Math.min(i, 12) * 70}ms` } : undefined} />
+            {(lit || fresh) && <path d={l.d} pathLength={100} className={`comet ${FAMILY[l.f.kind]} ${lit ? 'loop' : ''}`} style={lit ? undefined : { animationDelay: `${900 + Math.min(i, 12) * 70}ms` }} />}</g>
         })}</svg>
         <ol className="messages" ref={col}>{d.messages.map(m => {
           const label = fmtDay(m.sentAt), head = label !== day; day = label
@@ -202,7 +205,7 @@ function Card({ f, matches, top, hot, setHot, bind }: { f: Finding; matches: Mat
     <article ref={bind} className={`finding ${FAMILY[f.kind]} ${f.verification} ${hot ? 'hot' : ''}`} style={{ top: top ?? 0, visibility: top === undefined ? 'hidden' : undefined }} onMouseEnter={() => setHot(f.id)} onMouseLeave={() => setHot(null)}>
       <div className="finding-top"><span className="kind"><i />{KIND[f.kind]}</span><span className="basis"><Strand basis={f.basis} />{BASIS[f.basis]}</span></div>
       {editing ? <form onSubmit={async e => { e.preventDefault(); if (await patch({ correctedValue: String(new FormData(e.currentTarget).get('v')), verification: 'accepted' })) setEditing(false) }}><input name="v" defaultValue={f.correctedValue ?? f.value} aria-label="Corrected value" autoFocus onKeyDown={e => { if (e.key === 'Escape') setEditing(false) }} /><button className="btn small primary" disabled={busy}>Save</button></form>
-        : <div className="finding-main"><span className="value mono">{f.correctedValue ?? f.value}</span>
+        : <div className="finding-main"><span className="value">{f.correctedValue ?? f.value}</span>
           <span className="acts">
             <button aria-pressed={f.verification === 'accepted'} aria-label={`Accept ${f.value}`} title="Accept" disabled={busy} onClick={() => patch({ verification: f.verification === 'accepted' ? 'pending' : 'accepted' })}><Icon name="check" size={15} /></button>
             <button aria-pressed={f.verification === 'rejected'} aria-label={`Reject ${f.value}`} title="Reject" disabled={busy} onClick={() => patch({ verification: f.verification === 'rejected' ? 'pending' : 'rejected' })}><Icon name="cross" size={15} /></button>

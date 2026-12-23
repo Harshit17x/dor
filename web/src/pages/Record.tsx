@@ -14,11 +14,11 @@ export function RecordPage() {
   if (!data) return error ? <Problem text={error} /> : <Loading />
   return (
     <>
-      <header className="page-head"><div><h1>Record</h1><p>Every action by the AI or an investigator. Each entry carries the hash of the one before it, so a change anywhere breaks the chain.</p></div>
+      <header className="page-head"><div><h1>An unbroken thread</h1><p>Every action by the AI or an investigator. Each entry carries the hash of the one before it, so a change anywhere breaks the chain.</p></div>
         <button className="btn primary" disabled={busy} onClick={() => { setR(null); void act(async () => setR(await api<Check>('/audit/verify'))) }}><Icon name="shield" />Check the record</button></header>
       {failed && <Problem text={failed} />}
       {r && <p className={`verdict ${r.ok ? 'ok' : 'bad'}`} role="status"><Icon name={r.ok ? 'check' : 'cross'} />{r.ok ? `Intact. ${r.messages} messages and ${r.audit} entries were recomputed and match.` : `The record was changed. The first mismatch is at ${r.brokenAt}.`}</p>}
-      <ol className="chain card">{data.map(a => <li key={a.id}><i /><div><b>{SAID[a.action] ?? a.action}</b><span>{a.target}, by {a.actor}</span></div><time>{fmtFull(a.at)}</time><code title={`SHA-256 ${a.hash}`}>{a.hash.slice(0, 10)}</code></li>)}</ol>
+      <ol className={`chain ${r ? (r.ok ? "sound" : "broken") : ""}`}>{data.map((a, i) => <li key={a.id} style={{ ["--i" as string]: Math.min(i, 40) }}><i /><div><b>{SAID[a.action] ?? a.action}</b><span>{a.target}, by {a.actor}</span></div><time>{fmtFull(a.at)}</time><code title={`SHA-256 ${a.hash}`}>{a.hash.slice(0, 10)}</code></li>)}</ol>
       {data.length >= 200 && <p className="quiet">Showing the latest 200 entries.</p>}
     </>
   )

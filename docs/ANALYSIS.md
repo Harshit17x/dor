@@ -58,4 +58,4 @@ platforms and cases.
 | **Meta's policy** asks for disclosure of automated chats where the law requires it | Demonstrations use consenting participants only, as D3 requires. Real use needs legal clearance |
 | **Asking for an OTP or password**, even by accident | Hard-blocked in the guard and tested, not left to the prompt |
 | **Wrongly linking people** | Matches name accounts, never individuals, and always carry the caution from section g |
-| **Photos of real people beside the word "suspect"** | Never used. Accounts get generated marks; photos show places and objects only |
+| **Photos of real people beside the word "suspect"** | Never used. The app contains no photos at all; every picture is drawn by code from case data |

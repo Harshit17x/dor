@@ -12,13 +12,17 @@ export async function api<T>(path: string, init?: { method: string; body?: unkno
 
 const listeners = new Set<() => void>()
 let source: EventSource | null = null
+function connect() {
+  if (source || !listeners.size) return
+  source = new EventSource('/api/events')
+  // "ready" also fires after a reconnect, so anything missed while away is fetched again.
+  for (const e of ['change', 'ready']) source.addEventListener(e, () => listeners.forEach(l => l()))
+}
+// Browsers allow six connections per site. A page kept in history must not hold one of them.
+addEventListener('pagehide', () => { source?.close(); source = null })
+addEventListener('pageshow', connect)
 function subscribe(fn: () => void) {
-  listeners.add(fn)
-  if (!source) {
-    source = new EventSource('/api/events')
-    // "ready" also fires after a reconnect, so anything missed while away is fetched again.
-    for (const e of ['change', 'ready']) source.addEventListener(e, () => listeners.forEach(l => l()))
-  }
+  listeners.add(fn); connect()
   return () => { listeners.delete(fn) }
 }
 

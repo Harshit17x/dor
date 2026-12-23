@@ -6,7 +6,6 @@ finding is tied by a visible thread to the exact words it came from.
 - [What the brief asks for](docs/ANALYSIS.md)
 - [Build plan](docs/PLAN.md)
 - [Original brief](docs/BRIEF.pdf)
-- [Photo credits](docs/PHOTO-CREDITS.md)
 
 ## Status
 
