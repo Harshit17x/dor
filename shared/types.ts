@@ -61,6 +61,8 @@ export interface ConversationDetail {
 export interface AiState {
   writing: boolean; practising: boolean; held: string[]; problem: string | null
   type: FraudCategory | null; summary: string | null
+  /** The AI said goodbye and paused the chat: it has what it needs, or asked three times. */
+  finished: boolean
 }
 export interface Connection {
   platform: Platform; name: string; status: 'connected' | 'restricted' | 'pending' | 'error'

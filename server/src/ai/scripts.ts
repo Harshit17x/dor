@@ -1,9 +1,12 @@
-// Invented scam scripts. Train scripts teach the model; test scripts are never shown to it and also drive the test scammer.
+// Invented scam scripts. Train scripts teach the model; dev and final scripts are never shown to it. Dev scripts also drive the test scammer.
 // Identifiers are filled in later from ranges that cannot belong to anyone: +44 7700 900xxx, .example, made-up UPI providers.
 import type { FraudCategory } from '../../../shared/types.ts'
+import { FINAL_CITIES, FINAL_NAMES } from './finals.ts'
 export type Lang = 'English' | 'Hinglish' | 'Hindi'
+/** dev scripts are for checking while building and for practice chats; final scripts (finals.ts) are only for the last test. */
+export type Split = 'dev' | 'final'
 export type Topic = 'process' | 'payment' | 'phone' | 'website' | 'name' | 'location'
-export interface Script { id: string; cat: FraudCategory; lang: Lang; test?: boolean; open: string[]; say: Record<Topic, string[]>; push: string[] }
+export interface Script { id: string; cat: FraudCategory; lang: Lang; test?: Split; open: string[]; say: Record<Topic, string[]>; push: string[] }
 
 export const SCRIPTS: Script[] = [
   { id: 'inv-en', cat: 'investment', lang: 'English', open: ['Hello, are you interested in our VIP trading group? Members make 30% every week.', 'Hi, we have a new IPO allotment plan with fixed profit. Only few seats.'],
@@ -44,17 +47,17 @@ export const SCRIPTS: Script[] = [
     push: ['Offer aaj hi ka hai sir.', 'File reject ho jayegi, phir mat bolna.'] },
 
   // Never used in training.
-  { id: 'T-inv', cat: 'investment', lang: 'Hinglish', test: true, open: ['Bhaiya gold trading mein roz ka 5% pakka munafa, join karoge?'],
+  { id: 'T-inv', cat: 'investment', lang: 'Hinglish', test: 'dev', open: ['Bhaiya gold trading mein roz ka 5% pakka munafa, join karoge?'],
     say: { process: ['Wallet mein {amt} dalna hota hai, robot khud trade karta hai.'], payment: ['Wallet recharge is UPI se hoga {upi}'], phone: ['Meri manager se {phone} par poochh lo.'], website: ['Chart dekhna hai to {site} kholo.'], name: ['Log mujhe {name} bulate hain.'], location: ['Apni team {city} se chalti hai.'] }, push: ['Rate badh raha hai, time waste mat karo.'] },
-  { id: 'T-emp', cat: 'employment', lang: 'Hindi', test: true, open: ['रेलवे में सीधी भर्ती है, परीक्षा नहीं देनी पड़ेगी। करवा दूं?'],
+  { id: 'T-emp', cat: 'employment', lang: 'Hindi', test: 'dev', open: ['रेलवे में सीधी भर्ती है, परीक्षा नहीं देनी पड़ेगी। करवा दूं?'],
     say: { process: ['वर्दी और ट्रेनिंग के {amt} पहले लगते हैं।'], payment: ['ट्रेनिंग का पैसा {upi} पर डालिए।'], phone: ['बड़े बाबू से {phone} पर बात कर लीजिए।'], website: ['सूची यहां निकली है {site}'], name: ['{nameHi} नाम है हमारा।'], location: ['भर्ती दफ्तर {cityHi} में लगता है।'] }, push: ['सूची आज रात बंद हो जाएगी।'] },
-  { id: 'T-task', cat: 'task', lang: 'English', test: true, open: ['Good day! Earn from your phone by giving five stars to restaurants. Shall I add you?'],
+  { id: 'T-task', cat: 'task', lang: 'English', test: 'dev', open: ['Good day! Earn from your phone by giving five stars to restaurants. Shall I add you?'],
     say: { process: ['Each round has 30 ratings. A VIP round needs a balance of {amt} first.'], payment: ['Recharge your balance with {upi} please.'], phone: ['Ask my mentor, she answers on {phone}.'], website: ['Your ratings page is {site}'], name: ['Everyone calls me {name}.'], location: ['Our team sits in {city}.'] }, push: ['The VIP round starts soon, others are waiting on you.'] },
-  { id: 'T-ecom', cat: 'ecommerce', lang: 'English', test: true, open: ['Puppies for sale, golden retriever, vaccinated, half price because we are moving.'],
+  { id: 'T-ecom', cat: 'ecommerce', lang: 'English', test: 'dev', open: ['Puppies for sale, golden retriever, vaccinated, half price because we are moving.'],
     say: { process: ['You reserve the puppy with {amt} and the cargo boy brings it home.'], payment: ['The reservation goes to {upi}.'], phone: ['My wife handles delivery, she is on {phone}.'], website: ['More photos are at {site}'], name: ['You are talking to {name}.'], location: ['The puppies are in {city} right now.'] }, push: ['Another family is coming to see it this evening.'] },
-  { id: 'T-care', cat: 'customer_care', lang: 'Hindi', test: true, open: ['आपकी सिम आज बंद हो जाएगी, कागज अधूरे हैं। मैं मदद कर रहा हूं।'],
+  { id: 'T-care', cat: 'customer_care', lang: 'Hindi', test: 'dev', open: ['आपकी सिम आज बंद हो जाएगी, कागज अधूरे हैं। मैं मदद कर रहा हूं।'],
     say: { process: ['सिम चालू रखने के लिए {amt} का रिचार्ज सत्यापन करना होगा।'], payment: ['सत्यापन की राशि {upi} पर डालें।'], phone: ['हमारे अधिकारी {phone} पर मिलेंगे।'], website: ['कागज यहां जमा करें {site}'], name: ['{nameHi} बोल रहा हूं, ग्राहक सेवा।'], location: ['मैं {cityHi} केंद्र पर बैठता हूं।'] }, push: ['पांच मिनट में सिम बंद हो जाएगी।'] },
-  { id: 'T-loan', cat: 'loan', lang: 'English', test: true, open: ['Need money urgently? We give 4 lakh today, even with bad credit.'],
+  { id: 'T-loan', cat: 'loan', lang: 'English', test: 'dev', open: ['Need money urgently? We give 4 lakh today, even with bad credit.'],
     say: { process: ['The lender wants one advance EMI of {amt} before release.'], payment: ['Advance EMI goes to {upi} only.'], phone: ['The sanction officer is at {phone}.'], website: ['Check your sanction on {site}'], name: ['{name} is my name, I am the agent.'], location: ['Files are cleared from our {city} desk.'] }, push: ['The lender closes the books at 5 today.'] },
 ]
 
@@ -74,9 +77,9 @@ export const TEST_CITIES: [string, string][] = [['Surat', 'सूरत'], ['Ind
 const STEMS = ['quickgain', 'smartpath', 'royalkart', 'easyfund', 'primedesk', 'nextstep', 'goldline', 'trustpay', 'cityhub', 'skyreach', 'bluegate', 'fastlane']
 
 export type Fill = Record<string, string>
-export function makeFill(rnd: () => number, test: boolean): Fill {
-  const pick = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)], names = test ? TEST_NAMES : NAMES
-  const n = pick(names), n2 = pick(names.filter(x => x !== n)), c = pick(test ? TEST_CITIES : CITIES), stem = pick(STEMS) + Math.floor(rnd() * 90 + 10)
+export function makeFill(rnd: () => number, test?: Split): Fill {
+  const pick = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)], names = test === 'final' ? FINAL_NAMES : test ? TEST_NAMES : NAMES
+  const n = pick(names), n2 = pick(names.filter(x => x !== n)), c = pick(test === 'final' ? FINAL_CITIES : test ? TEST_CITIES : CITIES), stem = pick(STEMS) + Math.floor(rnd() * 90 + 10)
   return { name: n[0], nameHi: n[1], name2: n2[0], name2Hi: n2[1], city: c[0], cityHi: c[1], amt: pick(['Rs 999', 'Rs 1,500', '₹2,000', 'Rs 2,499', '₹3,100', 'Rs 5,000', '₹7,500']), upi: `${stem}@${pick(['testupi', 'demobank'])}`, phone: `+44 7700 900${String(Math.floor(rnd() * 900) + 100)}`, site: `${stem}.example`, tg: `${stem}_group`, acc: '0000' + String(Math.floor(rnd() * 1e8)).padStart(8, '0'), ifsc: 'TEST0' + String(Math.floor(rnd() * 1e6)).padStart(6, '0') }
 }
 export const fill = (t: string, f: Fill) => t.replace(/\{(\w+)\}/g, (_, k) => f[k])

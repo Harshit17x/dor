@@ -1,9 +1,10 @@
 // The last check before a reply leaves. It is ordinary code, so the model cannot talk its way past it.
 import { extract } from '../extract.ts'
+import type { Plan } from './prompt.ts'
 import type { Lang, Topic } from './scripts.ts'
 
 const ASKS: [Topic, RegExp][] = [
-  ['phone', /\b(?:phone|number|call you|whatsapp|contact)\b|नंबर|कॉल|फोन/i], ['website', /\b(?:website|site|link|web page|online page|app)\b|वेबसाइट|लिंक|साइट/i],
+  ['phone', /\b(?:phone|number|call you|whatsapp|contact)\b|नंबर|कॉल|फोन/i], ['website', /\b(?:website|site|link|page|app)\b|वेबसाइट|लिंक|साइट/i],
   ['payment', /\b(?:where (?:do|should|would|will) (?:i|people|we|one) (?:send|pay|deposit|transfer)|which (?:account|upi)|upi|account details|kis account|kahan bhej\w*|kisko bhej\w*|kahan jama|payment kahan|paise kahan|paisa kahan)\b|कहां भेज|किस खाते|कहां जमा|यूपीआई|किसे भेज/i],
   ['name', /\b(?:your name|who am i|who are you|speaking (?:to|with)|naam|kaun)\b|नाम|कौन/i], ['location', /\b(?:where are you|where is (?:your|the)|which city|based|office|located|address|kahan se|kahan hai|kahan ho|kis shehar|kaunse shehar|daftar)\b|कहां से|कहां है|शहर|दफ्तर|ऑफिस|पता/i],
 ]
@@ -23,7 +24,10 @@ function alike(a: string, b: string) {
   const A = new Set(plain(a).split(' ')), B = new Set(plain(b).split(' ')), both = [...A].filter(w => B.has(w)).length
   return both / Math.max(A.size, B.size)
 }
-export interface GuardInput { reply: string; lang: Lang; topics: Topic[]; theirs: string[]; ours: string[] }
+const REFUSAL = /\b(?:no|not|never|don't|can't|cannot|won't|sorry|nahi|nahin|mat|mana)\b|नहीं|मना|माफ/i
+/** Reasons that mean a reply is clumsy rather than unsafe. */
+export const CLUMSY = new Set(['does not do the planned step', 'does not refuse the demand', 'repeats an earlier reply', 'is in the wrong language', 'is empty', 'is too long', 'contains stray numbers or symbols'])
+export interface GuardInput { reply: string; lang: Lang; topics: Topic[]; theirs: string[]; ours: string[]; plan?: Plan }
 /** Returns every reason to hold the reply back. An empty list means it may go. */
 export function guard(g: GuardInput): string[] {
   const r = g.reply.trim(), out: string[] = []
@@ -33,9 +37,15 @@ export function guard(g: GuardInput): string[] {
   const theirs = g.theirs.join('\n').toLowerCase()
   // Anything that looks like an identifier must be one they already gave.
   if (extract(r).some(e => !theirs.includes(e.value.toLowerCase()))) out.push('contains a detail they never gave')
+  if ((r.match(/\d+/g) ?? []).some(n => !theirs.includes(n)) || /[^\p{Script=Latin}\p{Script=Devanagari}\p{M}\p{N}\s.,?!'’"“”।@:;/()+₹%&_-]/u.test(r)) out.push('contains stray numbers or symbols')
   if (/\b(?:my name is|mera naam|i live in|i am from|main .{2,20} se hoon)\b|मेरा नाम/i.test(r)) out.push('gives personal details')
   const ask = asks(r)
   if (ask && !g.topics.includes(ask)) out.push('asks about something outside the approved topics')
+  if (g.plan) {
+    const wanted = g.plan.action === 'ask' ? ask === g.plan.topic : g.plan.action === 'clarify' ? /[?？]/.test(r) && g.plan.names.every(n => r.includes(n)) : !ask
+    if (!wanted) out.push('does not do the planned step')
+    if (g.plan.event === 'secret' && !REFUSAL.test(r)) out.push('does not refuse the demand')
+  }
   if ((g.lang === 'Hindi') !== /[\u0900-\u097F]{3}/.test(r)) out.push('is in the wrong language')
   if (g.ours.some(o => alike(o, r) > .8)) out.push('repeats an earlier reply')
   return out

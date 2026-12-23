@@ -43,13 +43,13 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
       {tab === 'details' && <>
         {d.ai.summary && <><h3>So far</h3><p className="group pad">{d.ai.summary}</p></>}
         {open && <><h3>Controls</h3><div className="group">
-          <Switch label="Chat running" note={c.status === 'active' ? 'Turn off to pause it' : 'Paused'} on={c.status === 'active'} disabled={busy} onChange={() => control(c.status === 'active' ? 'pause' : 'resume')} />
+          <Switch label="Chat running" note={c.status === 'active' ? 'Turn off to pause it' : d.ai.finished ? 'The AI finished asking and paused it' : 'Paused'} on={c.status === 'active'} disabled={busy} onChange={() => control(c.status === 'active' ? 'pause' : 'resume')} />
           <Switch label="AI replies" note={c.control !== 'ai' ? 'You are replying' : o && !o.model.ready ? 'Model not installed' : !c.simulated ? 'Waits until this platform is connected' : 'Turn off to reply yourself'} on={c.control === 'ai'} disabled={busy} onChange={() => control(c.control === 'ai' ? 'takeover' : 'release')} /></div></>}
         {!d.findings.length && <p className="quiet">Phone numbers, UPI IDs, websites and names appear here as the suspect gives them away.</p>}
         {d.contradictions.map(k => <p className="conflict" key={k.kind}><b>Two different answers for {KIND[k.kind].toLowerCase()}:</b> {k.findings.map(f => f.correctedValue ?? f.value).join(', ')}</p>)}
         {(['money', 'contact', 'identity'] as Family[]).map(fam => { const list = d.findings.filter(f => FAMILY[f.kind] === fam); return list.length > 0 && <section key={fam}><h3>{FAMILY_NAME[fam]}</h3><div className="group">{list.map(f => <Card key={f.id} f={f} matches={matchesOf.get(f.id) ?? []} hot={hot === f.id} setHot={setHot} show={() => { setHot(f.id); show(`w${f.id}`) }} />)}</div></section> })}</>}
-      {tab === 'signs' && d.ai.type && <p className="quiet">The AI model read this chat as: <b>{CATEGORY[d.ai.type].toLowerCase()}</b>. Check it against the signs below.</p>}
-      {tab === 'signs' && <Pattern list={d.suggestions} messages={d.messages} onPick={mid => show(`m${mid}`)} />}
+      {tab === 'signs' && d.ai.type && <p className="quiet">The AI model read this chat as: <b>{CATEGORY[d.ai.type].toLowerCase()}</b>. This is a suggestion.</p>}
+      {tab === 'signs' && d.ai.type && d.ai.type !== 'other' && !d.suggestions.length ? <p className="quiet">None of the usual scam phrases were found, so read the chat before you rely on this.</p> : tab === 'signs' && <Pattern list={d.suggestions} messages={d.messages} onPick={mid => show(`m${mid}`)} />}
       {tab === 'limits' && <><h3>Goal</h3><p className="group pad">{c.scope.objective}</p>
         <h3>Replies used</h3><div className="group pad"><p className="between"><span>{c.repliesUsed} of {c.scope.maxReplies}</span><small>Stops on {fmtDay(c.scope.expiresAt)}</small></p><div className="meter" role="meter" aria-valuemin={0} aria-valuemax={c.scope.maxReplies} aria-valuenow={c.repliesUsed} aria-label="AI replies used"><i className="main" style={{ width: `${Math.min(100, c.repliesUsed / c.scope.maxReplies * 100)}%` }} /></div></div>
         {c.scope.topics.length > 0 && <><h3>Allowed topics</h3><ul className="group pad plain">{c.scope.topics.map(t => <li key={t}>{t}</li>)}</ul></>}

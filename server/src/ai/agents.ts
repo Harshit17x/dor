@@ -3,9 +3,10 @@
 import type { FraudCategory } from '../../../shared/types.ts'
 import type { DB } from '../db.ts'
 import * as store from '../store.ts'
-import { guard } from './guard.ts'
+import { CLUMSY, guard } from './guard.ts'
 import type { Brain } from './local.ts'
-import { allowed, claimsPrompt, language, missing, readClaims, readReply, readType, replyPrompt, typePrompt, type Fact, type Turn } from './prompt.ts'
+import { allowed, claimsPrompt, language, missing, plan, readClaims, readReply, readType, replyPrompt, step, typePrompt, type Fact, type Turn } from './prompt.ts'
+import { standard } from './standard.ts'
 import { makeSuspect } from './suspect.ts'
 
 const TRIES = 4
@@ -42,18 +43,24 @@ export function createAgents(db: DB, brain: Brain, changed: () => void) {
     const d = store.getDetail(db, id), turns = turnsOf(db, id), topics = allowed(d.conversation.scope), lang = language(turns)
     const facts: Fact[] = d.findings.filter(f => f.verification !== 'rejected').map(f => ({ kind: f.kind, value: f.correctedValue ?? f.value }))
     const theirs = turns.filter(t => t.who === 'them').map(t => t.text), ours = turns.filter(t => t.who === 'you').map(t => t.text)
-    const prompt = replyPrompt({ objective: d.conversation.scope.objective, topics, facts, turns, lang }), held: { text: string; why: string[] }[] = []
-    for (let i = 0; i < TRIES; i++) {
+    const next = plan(facts, topics, turns), category = store.getCase(db, d.conversation.caseId).case.category
+    const prompt = replyPrompt({ plan: next, category, turns, lang }), held: { text: string; why: string[] }[] = []
+    const check = (text: string) => guard({ reply: text, lang, topics, theirs, ours, plan: next })
+    let text: string | null = null, standardWording = false
+    for (let i = 0; i < TRIES && text === null; i++) {
       // The first try is the model's best answer; later tries vary it.
-      const { action, reply: text } = readReply(await brain.ask(prompt, i ? .5 + i * .15 : 0))
-      const why = [...(action ? [] : ['is not in the right form']), ...guard({ reply: text, lang, topics, theirs, ours })]
-      if (why.length) { held.push({ text, why }); continue }
+      const t = readReply(await brain.ask(prompt, i ? .5 + i * .15 : 0)), why = check(t)
+      if (why.length) held.push({ text: t, why }); else text = t
+    }
+    // Clumsy tries fall back to a fixed sentence. If any try was unsafe, an investigator should look instead.
+    if (text === null && held.every(h => h.why.every(w => CLUMSY.has(w)))) { text = standard(next, lang).find(t => !check(t).length) ?? null; standardWording = true }
+    if (text !== null) {
       // The investigator may have paused, taken over or received a new message while the model was writing.
       const now = store.getDetail(db, id), late = mayReply(db, id)
       if (late || now.messages.at(-1)?.id !== messageId) return store.logAgent(db, id, 'reply', messageId, { skipped: late ?? 'A newer message arrived.' })
       const sent = store.recordMessage(db, id, { author: 'ai', text, delivery: 'simulated' })
-      store.logAgent(db, id, 'reply', messageId, { action, sent, held: held.length, unknown: missing(facts, topics) })
-      if (action === 'end' && !missing(facts, topics).length) store.control(db, id, 'pause', 'ai')
+      store.logAgent(db, id, 'reply', messageId, { step: step(next), end: next.action === 'end', sent, held: held.length, standardWording, unknown: missing(facts, topics) })
+      if (next.action === 'end') store.control(db, id, 'pause', 'ai')
       return
     }
     store.holdReply(db, id, messageId, held)
@@ -81,14 +88,14 @@ export function createAgents(db: DB, brain: Brain, changed: () => void) {
   }
 
   /** Plays the simulated scammer against the AI. Test chats only. */
-  async function practice(id: number, turns = 10, seed = id * 7 + Date.now() % 1000, gap = 0) {
+  async function practice(id: number, turns = 10, seed = id * 7 + Date.now() % 1000, gap = 0, final = false) {
     const c = store.getConversation(db, id)
     if (!c.simulated) throw new store.Refused('Practice only runs in test chats.')
     if (c.status !== 'active' || c.control !== 'ai') throw new store.Refused('Turn on "Chat running" and "AI replies" first.')
     if (!brain.ready()) throw new store.Refused(brain.note())
     if (practising.has(id)) throw new store.Refused('A practice chat is already running.')
     practising.add(id)
-    const s = makeSuspect(store.getCase(db, c.caseId).case.category, seed)
+    const s = makeSuspect(store.getCase(db, c.caseId).case.category, seed, final)
     try {
       for (let i = 0; i < turns; i++) {
         const now = store.getDetail(db, id).conversation

@@ -13,7 +13,7 @@ finding stays tied to the exact message it came from.
 |---|---|
 | 1. Core and evidence record | Done |
 | 2. Interface | Done |
-| 3. Own model and four agents | Agents, safety guard and practice chats built. Model in training, see [training/README.md](training/README.md) |
+| 3. Own model and four agents | Done, on test chats. [Results and limits](training/README.md#results) |
 | 4. Telegram and Instagram | Not started. No platform is connected |
 | 5. Shop websites | Not started |
 | 6. Reports and export | Not started |
@@ -40,6 +40,13 @@ npm run dev:web
 Open http://localhost:5173 for the main page, then **Open Dor**. Running `npm run seed` again starts fresh and keeps the old records in `data/`.
 
 For a single production server on http://localhost:8787: `npm run build`, then `npm start`.
+
+## The AI model
+
+The model runs on this computer and is not stored in git. [training/README.md](training/README.md) says how to download and train it
+(about 30 minutes on an 8 GB M2). Without it, everything except AI replies still works.
+
+To see it: open a test chat that is running and press **Practise with a test scammer**.
 
 ## Check it
 

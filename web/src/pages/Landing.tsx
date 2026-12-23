@@ -9,8 +9,8 @@ import { ThemeToggle } from '../theme.tsx'
 
 const COLLECTS = [['phone', 'Phone numbers', 'Every number they ask you to call or WhatsApp.'], ['upi', 'UPI IDs', 'Where they want the money sent.'], ['bank', 'Bank accounts', 'Account numbers and IFSC codes.'], ['url', 'Websites', 'Shops, trading apps and group links.'], ['name', 'Names', 'What they call themselves, even when the story changes.'], ['location', 'Places', 'Cities and addresses they mention.']] as const
 const RULES = ['It never starts a chat until an investigator approves it.', 'It never asks for a password, PIN or OTP.', 'It never sends money.', 'It never decides that two accounts are one person. You do.']
-const NOW = ['Cases, approvals and chat history', 'Finding phone numbers, UPI IDs, websites and names', 'Spotting the same detail on two accounts', 'An activity log that shows if anything was changed']
-const NEXT = ['Our own trained AI model that writes the replies', 'Live Telegram and Instagram', 'Checking suspicious shop websites', 'PDF and Excel reports']
+const NOW = ['Our own AI model that replies in English, Hindi and Hinglish', 'A safety check on every AI reply', 'Cases, approvals and chat history', 'Finding phone numbers, UPI IDs, websites and names', 'Spotting the same detail on two accounts', 'An activity log that shows if anything was changed']
+const NEXT = ['Live Telegram and Instagram', 'Checking suspicious shop websites', 'PDF and Excel reports']
 
 export function Landing() {
   return (

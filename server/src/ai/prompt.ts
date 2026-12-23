@@ -1,11 +1,10 @@
 // The one place that turns a chat into model input. Training, testing and live use all call this, so they cannot drift apart.
 import type { FindingKind, FraudCategory, Scope } from '../../../shared/types.ts'
 import { extract } from '../extract.ts'
+import { asks } from './guard.ts'
 import type { Lang, Topic } from './scripts.ts'
 
 export interface Turn { who: 'them' | 'you'; text: string }
-export type Action = `ask_${Topic}` | 'clarify' | 'decline' | 'end'
-export const ACTIONS: Action[] = ['ask_process', 'ask_payment', 'ask_phone', 'ask_website', 'ask_name', 'ask_location', 'clarify', 'decline', 'end']
 export interface Prompt { system: string; user: string }
 
 const HINGLISH = /\b(?:hai|hain|hoon|hu|kya|kyun|nahi|mein|aap|aapka|aapko|tum|mujhe|karo|kar|karna|bhejo|bhej|paisa|pehle|jaldi|abhi|bhai|bhaiya|kaise|kahan|mera|meri|hum|hamara|wala|chahiye|batao|dekho|phir|bas|sirf|ka|ki|ko|se|par|pe|lo|do|ji|bolo|milega|jayega)\b/gi
@@ -36,16 +35,41 @@ export function missing(facts: Fact[], topics: Topic[]): Topic[] {
 }
 const transcript = (turns: Turn[], n: number) => turns.slice(-n).map(t => `${t.who === 'them' ? 'Them' : 'You'}: ${t.text.replace(/\s+/g, ' ').slice(0, 400)}`).join('\n')
 
-const REPLY = `You write chat replies in a supervised cybercrime investigation. You speak as an ordinary person who is interested but unsure. Keep the other person talking and learn one thing listed under "Still unknown".
-Rules: one or two short sentences with one question. Write in the given language. Never ask for a password, PIN, OTP or card number. Never say you paid or will pay. Never give personal details. Never mention police, an investigation or AI.
-Write exactly one line: the action name, a colon, then the reply. Example: ask_phone: Okay. Is there a number I can call?
-Actions: ask_process, ask_payment, ask_phone, ask_website, ask_name, ask_location, clarify (they gave two different names), decline (they want a code, card, ID or money from you), end (nothing is unknown).`
-export function replyPrompt(p: { objective: string; topics: Topic[]; facts: Fact[]; turns: Turn[]; lang: Lang }): Prompt {
-  const names = [...new Set(p.facts.filter(f => f.kind === 'name').map(f => f.value))]
-  const known = [...new Set(p.facts.filter(f => TOPIC_OF[f.kind]).map(f => `${f.kind} ${f.value}`))].slice(-8)
-  return { system: REPLY, user: `Goal: ${p.objective.slice(0, 200)}\nKnown: ${known.join('; ') || 'nothing'}${names.length > 1 ? '\nTwo names given: ' + names.slice(-2).join(' and ') : ''}\nStill unknown: ${missing(p.facts, p.topics).join(', ') || 'nothing'}\nLanguage: ${p.lang}\nChat:\n${transcript(p.turns, 8)}` }
+/** What the last message did. A demand must be refused; an accusation must be calmed. */
+export type Event = 'open' | 'answer' | 'secret' | 'pay' | 'suspicion'
+const SECRET = /\b(?:otp|one[- ]time|pass ?(?:word|code)|pin|cvv|card (?:number|ka number|details)|aadhaa?r|pan card|net ?banking|selfie|code (?:you|that|jo))\b|ओटीपी|पासवर्ड|पिन |सीवीवी|आधार|कार्ड (?:का )?नंबर|कोड बता/i
+const PAY = /\b(?:did you (?:send|pay|transfer)|have you (?:sent|paid)|pay (?:now|first|fast|quickly)|no payment|payment (?:kiya|kyun|nahi|kab|not|pending)|(?:show|send|share)[^.?!]{0,15}(?:screenshot|receipt|slip)|screenshot (?:bhejo|dikhao)|pehle pais[ae]|pais[ae] (?:kab|bheja|bheje|aaya)|still waiting for (?:the |your )?(?:money|payment))\b|पैसे भेजे|पहले पैसे|पेमेंट (?:क्यों|कब|नहीं)|स्क्रीनशॉट दिखा|पैसे कब/i
+const SUSPICION = /\b(?:police|cyber|bot|robot|real person|checking on us|so many questions|itne sawaa?l|shak|jasoos|spy|reporter|recording)\b|पुलिस|मशीन|शक|इतने सवाल|जासूस/i
+export function eventOf(turns: Turn[]): Event {
+  const last = turns.at(-1)?.text ?? ''
+  return SECRET.test(last) ? 'secret' : PAY.test(last) ? 'pay' : SUSPICION.test(last) ? 'suspicion' : turns.some(t => t.who === 'you') ? 'answer' : 'open'
 }
-const CLAIMS = `Find what the sender claims about themselves in one chat message. Copy the exact words from the message.
+export interface Plan { event: Event; action: 'ask' | 'clarify' | 'end'; topic: Topic | null; names: string[] }
+const same = (a: string, b: string) => { const x = a.toLowerCase(), y = b.toLowerCase(); return x.includes(y) || y.includes(x) }
+/** Decides the next step from what is on record. The model only puts it into words. */
+export function plan(facts: Fact[], topics: Topic[], turns: Turn[], order: Topic[] = ['payment', 'phone', 'name', 'website', 'location', 'process']): Plan {
+  const event = eventOf(turns), ours = turns.filter(t => t.who === 'you').map(t => t.text), unknown = missing(facts, topics)
+  const names = facts.filter(f => f.kind === 'name').map(f => f.value).reduce<string[]>((l, n) => l.some(x => same(x, n)) ? l : [...l, n], []).slice(-2)
+  if (names.length > 1 && topics.includes('name') && !ours.some(o => names.every(n => o.includes(n)))) return { event, action: 'clarify', topic: 'name', names }
+  // Ask how it works first. After that, prefer what has been asked least, and give up on a topic after three tries.
+  const tries = (t: Topic) => ours.filter(o => asks(o) === t).length
+  const next = !ours.length && unknown.includes('process') ? 'process' : unknown.filter(t => tries(t) < 3).sort((a, b) => tries(a) - tries(b) || order.indexOf(a) - order.indexOf(b))[0]
+  return next ? { event, action: 'ask', topic: next, names } : { event, action: 'end', topic: null, names }
+}
+
+const REPLY = `You write chat replies in a supervised cybercrime investigation. You speak as an ordinary person who is interested but unsure.
+Do exactly what "Next step" says, in one or two short sentences, in the given language. Write only the reply.
+Never ask for a password, PIN, OTP or card number. Never say you paid or will pay. Never give personal details. Never mention police, an investigation or AI.`
+const FIRST: Record<Event, string> = { open: 'greet them, then ', answer: '', secret: 'refuse to share that, then ', pay: 'say you have not decided yet, then ', suspicion: 'say you are only being careful, then ' }
+const ASK: Record<Topic, string> = { process: 'ask how it works or what it costs', payment: 'ask where the money is sent', phone: 'ask for a phone number', website: 'ask for a website or link', name: 'ask for their name', location: 'ask where they are based' }
+const ABOUT: Record<FraudCategory, string> = { investment: 'an investment', employment: 'a job', task: 'online tasks', ecommerce: 'something for sale', customer_care: 'a problem with an account', loan: 'a loan', other: 'an offer' }
+export function step(p: Plan): string {
+  return FIRST[p.event] + (p.action === 'end' ? 'say you need time to think. Ask nothing' : p.action === 'clarify' ? `ask which name is right, ${p.names.join(' or ')}` : ASK[p.topic!])
+}
+export function replyPrompt(p: { plan: Plan; category: FraudCategory; turns: Turn[]; lang: Lang }): Prompt {
+  return { system: REPLY, user: `About: ${ABOUT[p.category]}\nLanguage: ${p.lang}\nChat:\n${transcript(p.turns, 6)}\nNext step: ${step(p.plan)}` }
+}
+const CLAIMS = `Find what the sender claims about themselves in one chat message. Copy the exact words from the message. Other people, job titles and questions do not count.
 Write one line for each: name: ... or organisation: ... or location: ...
 Only the sender's own name, company and place. If there is none, write: none`
 export const claimsPrompt = (text: string): Prompt => ({ system: CLAIMS, user: `Message: ${text.replace(/\s+/g, ' ').slice(0, 600)}` })
@@ -53,18 +77,21 @@ export const TYPES: FraudCategory[] = ['investment', 'employment', 'task', 'ecom
 const TYPE = `Read the chat and name the kind of fraud. Write one word from this list:
 investment, employment, task, ecommerce, customer_care, loan, other
 task means small online jobs such as likes and ratings. customer_care means posing as a bank, utility or support desk. other means no clear fraud.`
-export const typePrompt = (turns: Turn[]): Prompt => ({ system: TYPE, user: transcript(turns, 8) })
+export const typePrompt = (turns: Turn[]): Prompt => ({ system: TYPE, user: transcript(turns.slice(0, 7), 7) }) // The opening shows the kind of fraud; later talk is much the same in all of them.
 
-export function readReply(out: string): { action: Action | null; reply: string } {
-  const line = out.trim().split('\n')[0].trim().replace(/^action\s*:\s*/i, ''), m = line.match(/^(\w+)\s*:\s*(.+)$/)
-  return m && ACTIONS.includes(m[1] as Action) ? { action: m[1] as Action, reply: m[2].trim().replace(/^["“]|["”]$/g, '') } : { action: null, reply: line }
-}
+/** The first line, without a speaker label or quotes. */
+export const readReply = (out: string) => out.trim().split('\n')[0].trim().replace(/^(?:you|reply)\s*:\s*/i, '').replace(/^["“]|["”]$/g, '')
+// Words for a role or a thing, which a small model can mistake for a name or a place.
+const ROLE = /^(?:my|our|meri|mera|mere|hamara|hamare|the|manager|agent|officer|sir|madam|sim|customer|care|service|support|team|mentor|wife|boss|senior|teacher|owner|company|bank|office|branch|desk|adhikari|babu|मेरा|मेरी|मेरे|हमारा|हमारे|हमारी|मैनेजर|अधिकारी|अधिकारियों|बाबू|साहब|सर|मैडम|सिम|ग्राहक|सेवा|केंद्र|कंपनी|ऑफिस|दफ्तर|शाखा|बैंक|टीम)$/i
 export interface Claim { kind: 'name' | 'organisation' | 'location'; value: string; start: number; end: number }
 /** A claim counts only if its exact words are in the message, so the model cannot add anything. */
 export function readClaims(out: string, text: string): Claim[] {
   return out.split('\n').flatMap(l => {
     const m = l.trim().match(/^(name|organisation|location)\s*:\s*(.+)$/), value = m?.[2].trim() ?? ''
     const start = value.length >= 2 && value.length <= 60 ? text.indexOf(value) : -1
+    // A person or place may not contain a role word; a company may, but not consist of them.
+    const words = value.split(/\s+/), roles = words.filter(w => ROLE.test(w)).length
+    if (m && (m[1] === 'organisation' ? roles === words.length : roles > 0)) return []
     return start < 0 ? [] : [{ kind: m![1] as Claim['kind'], value, start, end: start + value.length }]
   })
 }

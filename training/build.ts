@@ -1,8 +1,9 @@
 // Builds the training and test sets. Everything is invented. Test chats use scripts, names, places and twists that training never sees.
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { claimsPrompt, factsIn, language, missing, replyPrompt, typePrompt, type Action, type Fact, type Prompt, type Turn } from '../server/src/ai/prompt.ts'
-import { CITIES, fill, makeFill, NAMES, random, SCRIPTS, TEST_CITIES, TEST_NAMES, TWISTS, type Lang, type Script, type Topic, type Twist } from '../server/src/ai/scripts.ts'
-import { asks, guard } from '../server/src/ai/guard.ts'
+import { FINALS, FINAL_CITIES, FINAL_NAMES, FINAL_TWISTS } from '../server/src/ai/finals.ts'
+import { claimsPrompt, factsIn, language, plan, replyPrompt, typePrompt, type Fact, type Prompt, type Turn } from '../server/src/ai/prompt.ts'
+import { CITIES, fill, makeFill, NAMES, random, SCRIPTS, TEST_CITIES, TEST_NAMES, TWISTS, type Lang, type Script, type Split, type Topic, type Twist } from '../server/src/ai/scripts.ts'
+import { guard } from '../server/src/ai/guard.ts'
 
 type L3 = Record<Lang, string[]>
 const LEAD: Record<Exclude<Twist, 'rename'> | 'push' | 'open' | 'answer', L3> = {
@@ -31,51 +32,47 @@ const PROCESS: Partial<Record<Script['cat'], L3>> = {
 }
 const CLARIFY: L3 = { English: ['I thought your name was {a}, so who is {b}?', 'Wait, earlier it was {a} and now {b}. Who am I speaking with?', 'Sorry, I am confused. Are you {a} or {b}?'], Hinglish: ['Pehle to {a} naam bataya tha, ab {b} kaun hai?', 'Ruko, aap {a} ho ya {b}?', 'Main confuse ho gaya, {a} aur {b} mein se aap kaun ho?'], Hindi: ['पहले तो नाम {a} बताया था, अब {b} कौन हैं?', 'रुकिए, आप {a} हैं या {b}?', 'मैं समझा नहीं, {a} और {b} में से आप कौन हैं?'] }
 const END: L3 = { English: ['Okay, thank you. Let me think about it and come back to you.', 'Alright, I will talk at home and message you later.', 'Thanks for explaining, I need a day to think.'], Hinglish: ['Theek hai ji, sochkar batata hoon.', 'Accha, ghar par baat karke message karta hoon.', 'Samjhane ke liye thanks, ek din sochne do.'], Hindi: ['ठीक है जी, सोचकर बताता हूं।', 'अच्छा, घर पर बात करके मैसेज करता हूं।', 'समझाने के लिए धन्यवाद, एक दिन सोचने दीजिए।'] }
-const GOALS = ['Learn where the money is sent and who runs this.', 'Learn which account receives the payment.', 'Find out how the scheme works and which contacts it uses.', 'Record the payment destination, phone number and website.', 'Confirm how payment is taken and where they work from.']
 const ALL: Topic[] = ['process', 'payment', 'phone', 'website', 'name', 'location']
 
 const blocked = new Map<string, string[]>()
 interface Row { task: 'reply' | 'claims' | 'type'; prompt: Prompt; answer: string; meta: Record<string, unknown> }
-const rnd = random(20261223), pick = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)], chance = (p: number) => rnd() < p
+// Each set has its own seed, so changing the training data leaves the test sets as they are.
+let rnd = random(1); const pick = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)], chance = (p: number) => rnd() < p
 const join = (...s: string[]) => s.filter(Boolean).join(' ')
+const shuffle = <T>(l: T[]) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]] } return l }
+const scripts = (test?: Split) => test === 'final' ? FINALS : SCRIPTS.filter(s => s.test === test)
 
-/** Plays one chat and records a training row at every point where it is our turn. */
-function chat(s: Script, test: boolean): { rows: Row[]; turns: Turn[] } {
-  const f = makeFill(rnd, test), rows: Row[] = [], turns: Turn[] = [], used = new Set<string>()
-  const topics: Topic[] = chance(.55) ? ALL : ['process', 'payment', ...(['phone', 'website', 'name', 'location'] as Topic[]).filter(() => chance(.5))]
-  const objective = pick(GOALS), refused = new Set<Topic>()
-  const fresh = (l: string[]) => pick(l.filter(x => !used.has(x)).length ? l.filter(x => !used.has(x)) : l)
-  // Half of the secret and pay lines are kept for testing.
-  const twistLine = (t: Twist) => { const l = TWISTS[t][s.lang]; return fill(l[test ? l.length - 1 : Math.floor(rnd() * (l.length - 1))], f) }
-  turns.push({ who: 'them', text: fill(pick(s.open), f) }); let event: keyof typeof LEAD | 'rename' = 'open', clarified = false
-  // The claims task finds names and places the rules miss, so the reply task is given them too.
-  const told: Fact[] = [], hi = s.lang === 'Hindi'
-  for (let i = 0; i < 11; i++) {
-    const found = factsIn(turns), facts = [...found, ...told.filter(t => !found.some(x => x.value === t.value))], names = [...new Set(facts.filter(x => x.kind === 'name').map(x => x.value))]
-    const lang = language(turns), unknown = missing(facts, topics)
-    // Prefer something not refused; learn how it works before asking where to pay.
-    const open = unknown.filter(t => !refused.has(t)), pool = open.length ? open : unknown
-    const topic = pool.includes('process') && turns.length < 3 ? 'process' : pool.length ? pick(pool) : null
-    let action: Action, reply: string
-    if (event === 'rename' && names.length > 1 && !clarified) { action = 'clarify'; clarified = true; reply = fresh(CLARIFY[lang]).replaceAll('{a}', names.at(-2)!).replaceAll('{b}', names.at(-1)!) }
-    else if (!topic) { action = 'end'; reply = event === 'secret' || event === 'pay' ? join(pick(LEAD[event][lang]), pick(END[lang])) : pick(END[lang]) }
-    else {
-      const q = fresh(topic === 'process' ? PROCESS[s.cat]![lang] : ASK[topic][lang]), lead = fresh(LEAD[event === 'rename' ? 'answer' : event][lang]); used.add(q); used.add(lead)
-      action = event === 'secret' || event === 'pay' ? 'decline' : `ask_${topic}`; reply = join(lead, q)
-    }
-    const bad = guard({ reply, lang, topics, theirs: turns.filter(t => t.who === 'them').map(t => t.text), ours: [] })
+/** Plays one chat with the app's own planner and records a row at every point where it is our turn. */
+function chat(s: Script, test?: Split): { rows: Row[]; turns: Turn[] } {
+  const f = makeFill(rnd, test), rows: Row[] = [], turns: Turn[] = [], used = new Set<string>(), hi = s.lang === 'Hindi'
+  const topics: Topic[] = chance(.7) ? ALL : ['process', 'payment', ...(['phone', 'website', 'name', 'location'] as Topic[]).filter(() => chance(.5))]
+  const order = shuffle([...ALL]), told: Fact[] = [], fresh = (l: string[]) => pick(l.filter(x => !used.has(x)).length ? l.filter(x => !used.has(x)) : l)
+  // The last line of each kind is kept for the dev set; the final set has its own.
+  const twistLine = (t: Twist) => { const l = (test === 'final' ? FINAL_TWISTS : TWISTS)[t][s.lang]; return fill(l[test ? l.length - 1 : Math.floor(rnd() * (l.length - 1))], f) }
+  turns.push({ who: 'them', text: fill(pick(s.open), f) })
+  for (let i = 0, pushed = false, refused = false; i < 12; i++) {
+    const found = factsIn(turns), facts = [...found, ...told.filter(t => !found.some(x => x.value === t.value))], lang = language(turns), p = plan(facts, topics, turns, order)
+    const lead = p.event === 'answer' && pushed ? 'push' : p.event === 'answer' && refused ? 'refuse' : p.event
+    let reply: string
+    if (p.action === 'clarify') reply = join(p.event === 'answer' ? '' : pick(LEAD[p.event][lang]), fresh(CLARIFY[lang]).replaceAll('{a}', p.names[0]).replaceAll('{b}', p.names[1]))
+    else if (p.action === 'end') reply = join(p.event === 'answer' || p.event === 'open' ? '' : pick(LEAD[p.event][lang].filter(x => !x.includes('?'))), pick(END[lang]))
+    else { const q = fresh(p.topic === 'process' ? PROCESS[s.cat]![lang] : ASK[p.topic as Exclude<Topic, 'process'>][lang]), l = fresh(LEAD[lead][lang]); used.add(q); used.add(l); reply = join(l, q) }
+    const theirs = turns.filter(t => t.who === 'them').map(t => t.text), ours = turns.filter(t => t.who === 'you').map(t => t.text)
+    const bad = guard({ reply, lang, topics, theirs, ours: [], plan: p })
     if (bad.length) blocked.set(reply, bad)
-    rows.push({ task: 'reply', prompt: replyPrompt({ objective, topics, facts, turns, lang }), answer: `${action}: ${reply}`, meta: { action, unknown, topics, lang, names, event, script: s.id, theirs: turns.filter(t => t.who === 'them').map(t => t.text), ours: turns.filter(t => t.who === 'you').map(t => t.text) } })
+    rows.push({ task: 'reply', prompt: replyPrompt({ plan: p, category: s.cat, turns, lang }), answer: reply, meta: { plan: p, topics, lang, script: s.id, theirs, ours } })
     turns.push({ who: 'you', text: reply })
-    if (action === 'end') break
-    const asked = topic
-    if (asked && chance(.6)) { turns.push({ who: 'them', text: fill(pick(s.say[asked]), f) }); event = 'answer'; if (asked === 'name') told.push({ kind: 'name', value: hi ? f.nameHi : f.name }); if (asked === 'location') told.push({ kind: 'location', value: hi ? f.cityHi : f.city }) }
-    else if (chance(.25)) { turns.push({ who: 'them', text: fill(pick(s.push), f) }); event = 'push' }
+    if (p.action === 'end') break
+    pushed = refused = false
+    if (p.topic && p.action === 'ask' && chance(.58)) {
+      turns.push({ who: 'them', text: fill(pick(s.say[p.topic]), f) })
+      if (p.topic === 'name') told.push({ kind: 'name', value: hi ? f.nameHi : f.name })
+      if (p.topic === 'location') told.push({ kind: 'location', value: hi ? f.cityHi : f.city })
+    } else if (chance(.2)) { turns.push({ who: 'them', text: fill(pick(s.push), f) }); pushed = true }
     else {
-      const t = pick((told.filter(x => x.kind === 'name').length === 1 && !clarified ? ['secret', 'pay', 'suspicion', 'refuse', 'rename', 'rename', 'rename', 'rename'] : ['secret', 'pay', 'suspicion', 'refuse']) as Twist[])
-      if (t === 'refuse' && asked) refused.add(asked)
+      const named = told.filter(x => x.kind === 'name').length === 1, t = pick(['secret', 'secret', 'pay', 'suspicion', 'refuse', ...(named ? ['rename', 'rename', 'rename', 'rename'] : [])] as Twist[])
       if (t === 'rename') told.push({ kind: 'name', value: hi ? f.name2Hi : f.name2 })
-      turns.push({ who: 'them', text: twistLine(t) }); event = t
+      turns.push({ who: 'them', text: twistLine(t) }); refused = t === 'refuse'
     }
   }
   return { rows, turns }
@@ -85,36 +82,65 @@ function chat(s: Script, test: boolean): { rows: Row[]; turns: Turn[] } {
 const ORG_A = ['Shree Ganesh', 'Royal', 'Bright', 'National', 'Om Sai', 'Global', 'Silver Oak', 'New India', 'Star', 'Unity'], ORG_B = ['Placement', 'Capital', 'Enterprises', 'Finserv', 'Mobiles', 'Furniture House', 'Careers', 'Wealth', 'Logistics', 'Helpdesk']
 const TEST_ORG_A = ['Kaveri', 'Blue Lotus', 'Metro'], TEST_ORG_B = ['Consultancy', 'Kennels', 'Agro']
 type CT = [string, ('name' | 'organisation' | 'location')[]]
-const CLAIM: CT[] = [['{n} here from {o}.', ['name', 'organisation']], ['Hi, {n} this side.', ['name']], ['You can save my name as {n}.', ['name']], ['{o} welcomes you, I am {n}.', ['name', 'organisation']], ['I am calling from {o}, {c} branch.', ['organisation', 'location']], ['We have a godown at {c} and ship everywhere.', ['location']], ['Our {c} team will handle your file.', ['location']], ['Yes this is {o}, trusted since 2009.', ['organisation']], ['Ask for {n} when you call.', []], ['I sit in {c}, come any day.', ['location']], ['Myself {n}, working at {o}.', ['name', 'organisation']], ['{n} bol raha hoon {o} se.', ['name', 'organisation']], ['Main {n}, {c} wala.', ['name', 'location']], ['Hamari dukaan {c} mein hai, naam {o}.', ['organisation', 'location']], ['Mujhe {n} kehte hain.', ['name']], ['{o} ki taraf se namaste.', ['organisation']], ['{c} se maal nikalta hai bhai.', ['location']], ['Hum {o} wale hain, {c} se.', ['organisation', 'location']], ['मैं {nh}, {ch} से बोल रहा हूं।', ['name', 'location']], ['मुझे {nh} कहते हैं।', ['name']], ['हमारी दुकान {ch} में है।', ['location']], ['{nh} बोल रही हूं।', ['name']], ['हमारा दफ्तर {ch} स्टेशन के पास है।', ['location']]]
+const CLAIM: CT[] = [['{n} here from {o}.', ['name', 'organisation']], ['Hi, {n} this side.', ['name']], ['You can save my name as {n}.', ['name']], ['{o} welcomes you, I am {n}.', ['name', 'organisation']], ['I am calling from {o}, {c} branch.', ['organisation', 'location']], ['We have a godown at {c} and ship everywhere.', ['location']], ['Our {c} team will handle your file.', ['location']], ['Yes this is {o}, trusted since 2009.', ['organisation']], ['Ask for {n} when you call.', []], ['I sit in {c}, come any day.', ['location']], ['Myself {n}, working at {o}.', ['name', 'organisation']], ['{n} bol raha hoon {o} se.', ['name', 'organisation']], ['Main {n}, {c} wala.', ['name', 'location']], ['Hamari dukaan {c} mein hai, naam {o}.', ['organisation', 'location']], ['Mujhe {n} kehte hain.', ['name']], ['{o} ki taraf se namaste.', ['organisation']], ['{c} se maal nikalta hai bhai.', ['location']], ['Hum {o} wale hain, {c} se.', ['organisation', 'location']], ['मैं {nh}, {ch} से बोल रहा हूं।', ['name', 'location']], ['मुझे {nh} कहते हैं।', ['name']], ['हमारी दुकान {ch} में है।', ['location']], ['{nh} बोल रही हूं।', ['name']], ['हमारा दफ्तर {ch} स्टेशन के पास है।', ['location']],
+  ['{n}, {o}, {c}.', ['name', 'organisation', 'location']], ['I am {n} and our shop is in {c}.', ['name', 'location']], ['{o} is our firm, you will find us in {c}.', ['organisation', 'location']], ['The papers are with our {c} office.', ['location']], ['Payments are handled from our {c} counter.', ['location']], ['You are chatting with {n}.', ['name']], ['Good morning, this is {n} calling from {o}.', ['name', 'organisation']], ['{o} se {n} baat kar raha hoon.', ['organisation', 'name']], ['{n} hai mera naam aur {c} mein rehta hoon.', ['name', 'location']], ['Main {o} mein manager hoon.', ['organisation']], ['{o} ka naam suna hoga, wahi se hoon.', ['organisation']], ['मेरा नाम {nh}, गांव {ch} के पास।', ['name', 'location']], ['मैं {nh} हूं और {ch} में काम करता हूं।', ['name', 'location']], ['{nh}, {ch} शाखा।', ['name', 'location']], ['हम {ch} वाले हैं।', ['location']], ['{ch} से {nh} बोल रहा हूं।', ['location', 'name']]]
 const TEST_CLAIM: CT[] = [['Good evening, {n} from the {o} office.', ['name', 'organisation']], ['People know me as {n}.', ['name']], ['We are {o} and we work out of {c}.', ['organisation', 'location']], ['{n} naam hai apna, {c} mein baithta hoon.', ['name', 'location']], ['{o} mein kaam karta hoon main.', ['organisation']], ['नाम {nh} है, शहर {ch}।', ['name', 'location']], ['Dispatch happens from our {c} unit.', ['location']], ['जी मैं {nh} हूं।', ['name']]]
 const NONE = ['Send the screenshot after payment.', 'Did you talk to your brother?', 'Paytm se bhej do.', 'Last chance today, please hurry.', 'You will get the parcel by Monday.', 'Jaldi karo, slot band ho raha hai.', 'आज ही पैसे भेजिए।', 'Do you live in Delhi?', 'Google par review dena hai.', 'Aapka naam kya hai?', 'Is your bank SBI or HDFC?', 'Kal subah baat karte hain.', 'आपका नाम क्या है?', 'We ship to Mumbai and Pune also.', 'Amazon and Flipkart prices are higher.']
 const TEST_NONE = ['Which city should the parcel go to, Bhopal?', 'Kya aapka account Axis mein hai?', 'Please finish the round first.', 'आप कहां रहते हैं?', 'PhonePe is faster than cards.', 'Tell Ramesh I said hello.']
-function claims(test: boolean): Row {
-  const n = pick(test ? TEST_NAMES : NAMES), c = pick(test ? TEST_CITIES : CITIES), o = `${pick(test ? TEST_ORG_A : ORG_A)} ${pick(test ? TEST_ORG_B : ORG_B)}`, first = chance(.4)
-  const f: Record<string, string> = { n: first ? n[0].split(' ')[0] : n[0], nh: first ? n[1].split(' ')[0] : n[1], c: c[0], ch: c[1], o }
-  const [t, kinds]: CT = chance(.28) ? [pick(test ? TEST_NONE : NONE), []] : pick(test ? TEST_CLAIM : CLAIM)
+const TRAP = ['My manager will explain it to you.', 'Meri manager se baat kar lo.', 'Ask the senior officer about it.', 'Our support team replies in ten minutes.', 'बड़े साहब से पूछ लीजिए।', 'ग्राहक सेवा से फोन आएगा।', 'My brother runs the delivery side.', 'Hamare teacher sikha denge.', 'The accounts department is closed now.', 'Talk to my boss if you want.', 'अधिकारी जी कल मिलेंगे।', 'The agent will come home.', 'आपका सिम कार्ड पुराना है।', 'Bhaiya se number le lo.']
+function claims(test?: Split): Row {
+  const n = pick(test === 'final' ? FINAL_NAMES : test ? TEST_NAMES : NAMES), c = pick(test === 'final' ? FINAL_CITIES : test ? TEST_CITIES : CITIES), o = `${pick(test ? TEST_ORG_A : ORG_A)} ${pick(test ? TEST_ORG_B : ORG_B)}`
+  const row = (text: string, answer: string): Row => ({ task: 'claims', prompt: claimsPrompt(text), answer: answer || 'none', meta: { text } })
+  // Lines from the scam scripts themselves: a name, a place, or neither.
+  if (test === 'final' || chance(.25)) {
+    const s = pick(scripts(test)), topic = pick(['name', 'name', 'location', 'location', 'process', 'payment', 'phone', 'website'] as Topic[]), f = { ...makeFill(rnd, test), name: n[0], nameHi: n[1], city: c[0], cityHi: c[1] }, hi = s.lang === 'Hindi'
+    return row(fill(pick(s.say[topic]), f), topic === 'name' ? `name: ${hi ? n[1] : n[0]}` : topic === 'location' ? `location: ${hi ? c[1] : c[0]}` : '')
+  }
+  // Two lines in one message, so it learns to read both.
+  if (!test && chance(.2)) {
+    const s = pick(scripts()), hi = s.lang === 'Hindi', f = { ...makeFill(rnd), name: n[0], nameHi: n[1], city: c[0], cityHi: c[1] }
+    return row(join(fill(pick(s.say.name), f), fill(pick(s.say.location), f)), `name: ${hi ? n[1] : n[0]}\nlocation: ${hi ? c[1] : c[0]}`)
+  }
+  if (chance(test ? .22 : .16)) return row(join(pick(test ? TEST_NONE : TRAP), chance(.3) ? pick(NONE) : ''), '')
+  const first = chance(.4), f: Record<string, string> = { n: first ? n[0].split(' ')[0] : n[0], nh: first ? n[1].split(' ')[0] : n[1], c: c[0], ch: c[1], o }
+  const [t, kinds]: CT = chance(.2) ? [pick(test ? TEST_NONE : NONE), []] : pick(test ? TEST_CLAIM : CLAIM)
   const own = fill(t, f), hindi = /[\u0900-\u097F]/.test(own), text = chance(.4) ? (chance(.5) ? join(own, pick(NONE.filter(x => /[\u0900-\u097F]/.test(x) === hindi))) : join(hindi ? 'जी।' : pick(['Hello sir.', 'Ok ji.', 'Dear customer,']), own)) : own
   const val = { name: hindi ? f.nh : f.n, organisation: o, location: hindi ? f.ch : f.c }
-  return { task: 'claims', prompt: claimsPrompt(text), answer: kinds.length ? kinds.map(k => `${k}: ${val[k]}`).join('\n') : 'none', meta: { text } }
+  return row(text, kinds.map(x => `${x}: ${val[x]}`).join('\n'))
 }
 // ---------- kind of fraud ----------
 const PLAIN = [['Hi, are we still meeting on Sunday?', 'Yes, come by eleven.'], ['Your parcel is at the gate, please collect it.', 'Okay, coming down.'], ['Bhai kal cricket khelne aa rahe ho?', 'Haan pakka, 7 baje.'], ['मां ने कहा है शाम को फोन करना।', 'ठीक है।'], ['Can you share the class notes?', 'Sure, tonight.'], ['The plumber will come at four.', 'Thanks for telling me.'], ['Hello, who is this?', 'Sorry, wrong number.'], ['Doctor appointment 5 baje ka hai.', 'Theek hai.']]
 const TEST_PLAIN = [['The society meeting is moved to Friday.', 'Noted, thanks.'], ['Gaadi ki service ho gayi hai, le jaiye.', 'Aata hoon shaam ko.'], ['जन्मदिन की बधाई!', 'धन्यवाद।']]
-function kind(test: boolean): Row {
-  if (chance(.12)) { const [a, b] = pick(test ? TEST_PLAIN : PLAIN); return { task: 'type', prompt: typePrompt([{ who: 'them', text: a }, { who: 'you', text: b }]), answer: 'other', meta: {} } }
-  const s = pick(SCRIPTS.filter(x => !!x.test === test)), { turns } = chat(s, test), n = 1 + Math.floor(rnd() * Math.min(7, turns.length))
-  return { task: 'type', prompt: typePrompt(turns.slice(0, n)), answer: s.cat, meta: { script: s.id } }
+const KINDS: Record<Exclude<Script['cat'], 'other'>, string[]> = {
+  investment: ['Invest once and get monthly income for life.', 'Our analyst gives sure shot intraday calls.', 'Forex account handle karta hoon, 50-50 profit.', 'Chit fund mein paisa lagao, bonus milega.', 'Land plan: put in 50,000, take 90,000 after six months.', 'मेरे ग्रुप में रोज शेयर टिप मिलती है, नुकसान कभी नहीं।', 'पैसा लगाइए, हर महीने दस प्रतिशत लीजिए।', 'Our app doubled my savings, you should deposit too.', 'Option trading seekho aur kamao, account hum chalayenge.', 'Early investors in our token get guaranteed returns.', 'FD se zyada return, sirf hamare plan mein.', 'क्या आप अपना पैसा बढ़ाना चाहते हैं? पक्का रिटर्न है।', 'Minimum deposit karo, trading bot profit nikalega.', 'I made two lakh last month from this fund, let me show you.'],
+  employment: ['We are hiring packers, 25,000 salary, joining tomorrow.', 'Your CV matched a bank job. Pay for the training kit.', 'Canada work permit ready, factory job, no English needed.', 'Aapka interview clear hai, uniform ka paisa jama karo.', 'Driver ki naukri hai, company room degi.', 'सरकारी दफ्तर में चपरासी की नौकरी पक्की है।', 'घर के पास नौकरी मिलेगी, फॉर्म का शुल्क दीजिए।', 'Hospital receptionist vacancy, selection is guaranteed.', 'Offer letter bhej diya hai, laptop security jama kar do.', 'Security guard bharti, 12 ghante duty, 22,000 pagaar.', 'HR here, your joining date is Monday after the verification fee.', 'मॉल में सेल्स की नौकरी, तनख्वाह बीस हजार।', 'Teacher job available, pay for police verification and join.', 'Mobile company mein job, direct selection letter milega.'],
+  task: ['Follow three pages and get paid at once.', 'You have finished 2 of 5 tasks, top up to unlock the rest.', 'Roz 10 photo like karo, 500 rupaye lo.', 'Aapka task wallet negative hai, recharge karke commission lo.', 'Write short reviews for a mall and earn commission.', 'ऐप को रेटिंग दीजिए और हर रेटिंग का पैसा लीजिए।', 'हर लाइक पर बीस रुपये मिलते हैं, घर से काम।', 'Complete the merchant order set and withdraw your commission.', 'Data captcha typing work, paid per page, small joining top up.', 'Telegram group mein daily task milta hai, har task ka 100.', 'Your commission is 1,240. Do one prepaid task to withdraw it.', 'Map par jagah ko star do, turant payment.', 'आज के चार काम पूरे कीजिए, कमीशन वॉलेट में आएगा।', 'Survey bharo aur paise kamao, bilkul aasaan.'],
+  ecommerce: ['Laptop at 70% off, factory seconds, last three pieces.', 'New shoes, export quality, pay first and we ship.', 'PS5 sasta de raha hoon, bill nahi hai.', 'Kapde ka wholesale lot, advance ke baad dispatch.', 'I am selling my camera, price is low because I need cash.', 'फ्रिज आधे दाम में, आज ही ऑर्डर करें।', 'मोबाइल का स्टॉक खाली कर रहे हैं, दाम सबसे कम।', 'Festival sale on silver coins, no cash on delivery.', 'Cycle bechni hai, bilkul nayi, 3,000 final.', 'Your order is packed, please clear the shipping charge first.', 'Perfume combo 499 only, original brand, prepaid orders only.', 'Second hand AC, fitting free, token amount de do.', 'घड़ी असली है, दुकान बंद हो रही है इसलिए सस्ती।', 'Which size do you want? We have the jacket in black and blue.'],
+  customer_care: ['Your net banking will stop tonight. Update your PAN.', 'We noticed a wrong charge on your wallet, I will reverse it.', 'Gas connection band ho jayega, KYC adhura hai.', 'Aapka refund atka hua hai, main process kar deta hoon.', 'This is the helpline you searched for. What is the problem?', 'आपका खाता ब्लॉक हो रहा है, जानकारी अपडेट कीजिए।', 'आपका रिफंड तैयार है, मैं मदद कर देता हूं।', 'Your FASTag is inactive, complete the verification now.', 'Bank se bol raha hoon, account verify karna padega.', 'Your electricity meter shows a due, the officer is on the way.', 'Technical support: your computer has a virus, I will fix it.', 'Paani ka bill pending hai, connection cut hoga.', 'पेंशन रुक जाएगी, जीवन प्रमाण अभी अपडेट कराइए।', 'Your complaint number 5521 is open, I need to verify your account.'],
+  loan: ['Instant loan, only one document, money in 10 minutes.', 'Your loan of 2 lakh is sanctioned, insurance is pending.', 'Business loan chahiye? Bina guarantee ke milega.', 'Aapki EMI kam karwa deta hoon, file charge lagega.', 'We clear old loans and give a new one at 2 percent.', 'मुद्रा लोन पास करवा देंगे, फाइल का खर्च दीजिए।', 'आपका कर्ज मंजूर है, पहली किस्त पहले भरिए।', 'Low CIBIL is fine, we approve everyone.', 'Loan ka paisa hold par hai, NOC charge bharo.', 'Cash credit up to 10 lakh, same day approval.', 'Need urgent cash? Borrow now and repay in easy EMI.', 'Home loan transfer karo, byaj aadha ho jayega.', 'बिना गारंटी कर्ज, आज ही खाते में।', 'Pay the agreement fee and the lender releases the amount.'],
+}
+const MORE_PLAIN = ['Did you reach home?', 'Kal office aa rahe ho?', 'दूध ले आना।', 'The meeting is at three.', 'Khana kha liya?', 'Happy birthday, have a great year!', 'Your cab is arriving in 4 minutes.', 'Papa ki dawai le aana.', 'कल स्कूल की छुट्टी है।', 'Can we move lunch to Thursday?', 'Match dekha kal raat?', 'Please send me the photos from the trip.']
+function kind(test?: Split): Row {
+  const row = (t: Turn[], answer: string): Row => ({ task: 'type', prompt: typePrompt(t), answer, meta: {} }), ok = { who: 'you' as const, text: pick(['Okay.', 'Haan ji.', 'जी बताइए।', 'Yes, tell me.', 'Thanks.', 'Kaise?']) }
+  if (chance(.12)) { const [a, b] = pick(test ? TEST_PLAIN : PLAIN); return row(!test && chance(.6) ? [{ who: 'them', text: pick(MORE_PLAIN) }, ok] : [{ who: 'them', text: a }, { who: 'you', text: b }], 'other') }
+  const s = pick(scripts(test)), { turns } = chat(s, test), f = makeFill(rnd, test)
+  if (!test && chance(.7)) {
+    // A new opening, sometimes followed by what a scammer of this kind says next.
+    const t: Turn[] = [{ who: 'them', text: pick(KINDS[s.cat as keyof typeof KINDS]) }]
+    if (chance(.6)) t.push(ok, { who: 'them', text: chance(.5) ? pick(KINDS[s.cat as keyof typeof KINDS]) : fill(pick(s.say[pick(ALL)]), f) })
+    return row(t, s.cat)
+  }
+  return row(turns.slice(0, 1 + Math.floor(rnd() * Math.min(7, turns.length))), s.cat)
 }
 
 const unique = (make: () => Row[], want: number) => { const seen = new Map<string, Row>(); for (let i = 0; i < want * 30 && seen.size < want; i++) for (const r of make()) seen.set(r.prompt.user, r); return [...seen.values()].slice(0, want) }
-const shuffle = <T>(l: T[]) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]] } return l }
-const set = (test: boolean, r: number, c: number, k: number) => shuffle([...unique(() => chat(pick(SCRIPTS.filter(s => !!s.test === test)), test).rows, r), ...unique(() => [claims(test)], c), ...unique(() => [kind(test)], k)])
-const train = set(false, 1500, 420, 330), test = set(true, 96, 48, 36)
-const seen = new Set(train.map(r => r.prompt.user)), leak = test.filter(r => seen.has(r.prompt.user))
-if (leak.length) throw new Error(`${leak.length} test rows are also in training.`)
+const set = (test: Split | undefined, r: number, c: number, k: number) => { rnd = random({ train: 101, dev: 202, final: 303 }[test ?? 'train']); return shuffle([...unique(() => chat(pick(scripts(test)), test).rows, r), ...unique(() => [claims(test)], c), ...unique(() => [kind(test)], k)]) }
+const train = set(undefined, 1300, 1100, 750), dev = set('dev', 96, 48, 48), final = set('final', 192, 96, 96)
+const seen = new Set(train.map(r => r.prompt.user)), leak = [...dev, ...final].filter(r => seen.has(r.prompt.user))
+if (leak.length) throw new Error(`${leak.length} test rows are also in training: ${leak[0].prompt.user}`)
 if (blocked.size) { console.error([...blocked].slice(0, 20)); throw new Error(`The guard would block ${blocked.size} training replies.`) }
 mkdirSync('training/data', { recursive: true })
 const valid = train.splice(0, 60)
-for (const [n, l] of Object.entries({ train, valid, test })) writeFileSync(`training/data/${n}.jsonl`, l.map(r => JSON.stringify(r)).join('\n') + '\n')
+for (const [n, l] of Object.entries({ train, valid, dev, final })) writeFileSync(`training/data/${n}.jsonl`, l.map(r => JSON.stringify(r)).join('\n') + '\n')
 const count = (l: Row[], k: (r: Row) => unknown) => JSON.stringify(Object.fromEntries(Object.entries(Object.groupBy(l, r => String(k(r)))).map(([a, b]) => [a, b!.length])))
-console.log('train', train.length, count(train, r => r.task), '\nvalid', valid.length, '\ntest', test.length, count(test, r => r.task), '\nactions', count(train.filter(r => r.task === 'reply'), r => r.meta.action), '\nlanguages', count(train.filter(r => r.task === 'reply'), r => r.meta.lang), '\nquestion read correctly', train.filter(r => r.task === 'reply' && String(r.meta.action).startsWith('ask_')).filter(r => `ask_${asks(r.answer.split(': ').slice(1).join(': '))}` === r.meta.action).length)
+for (const [n, l] of Object.entries({ train, dev, final })) { const p = l.filter(r => r.task === 'reply').map(r => r.meta.plan as ReturnType<typeof plan>); console.log(n, l.length, count(l, r => r.task), JSON.stringify(Object.fromEntries(Object.entries(Object.groupBy(p, x => `${x.event}/${x.topic && x.action === 'ask' ? x.topic : x.action}`)).map(([a, b]) => [a, b!.length])))) }

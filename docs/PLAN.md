@@ -24,7 +24,7 @@ Rebuilt on 23 December 2026 as one window, after the layout of dusk.bot. All cha
 Light and dark themes with an animated change. Test data is labelled as test data everywhere.
 **Done when** every control works against the real server in both themes.
 
-## Phase 3: Our own model and the four agents
+## Phase 3: Our own model and the four agents (done, on test chats)
 1. Build a training set: English, Hindi and Hinglish, six fraud types, four tasks (reply and next
    action, soft extraction, fraud type, summary). Hold out entire scenarios for testing.
 2. Measure the untrained base model first, so improvement is provable.
@@ -34,6 +34,10 @@ Light and dark themes with an animated change. Test data is labelled as test dat
 6. A simulated suspect that goes off script, for repeatable testing.
 **Done when** the trained model beats the base on held-out scenarios and the guard passes every
 blocked-request test. If it does not beat it, the report says so.
+
+**Result:** replies that can be sent on the first try went from 36% to 92% on scam scripts it never saw. All 35 blocked-request tests pass.
+Two changes from the plan: ordinary code picks the next step, because the small model kept asking for things it already
+had; and the summary is built from saved details, not written by the model. See [training/README.md](../training/README.md).
 
 ## Phase 4: Live platforms
 One connector contract. Telegram (Bot API) and Instagram (Instagram Login) working end to end;

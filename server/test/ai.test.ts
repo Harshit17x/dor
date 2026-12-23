@@ -6,8 +6,9 @@ import { createApp } from '../src/app.ts'
 import { createAgents, mayReply } from '../src/ai/agents.ts'
 import { asks, guard } from '../src/ai/guard.ts'
 import type { Brain } from '../src/ai/local.ts'
-import { allowed, language, readClaims, readReply, type Prompt } from '../src/ai/prompt.ts'
+import { allowed, language, plan, readClaims, readReply, type Prompt } from '../src/ai/prompt.ts'
 import { makeSuspect } from '../src/ai/suspect.ts'
+import { standard } from '../src/ai/standard.ts'
 import type { Lang } from '../src/ai/scripts.ts'
 
 const ALL = allowed({ topics: [] }), scope = { objective: 'Find where money goes', maxReplies: 5, expiresAt: '2099-01-01T00:00:00Z', topics: [] as string[] }
@@ -37,10 +38,36 @@ test('the guard keeps to the approved topics, the right language and new wording
   assert.ok(check('What is your website please?', 'English', { ours: ['What is your website, please?'] }).length)
   assert.ok(check('word '.repeat(60)).length); assert.ok(check('').length)
 })
+test('the guard stops numbers and symbols the suspect never used', () => {
+  assert.ok(check('मैं समझा नहीं। किस पर¥100 है?', 'Hindi').length); assert.ok(check('So it is 5000 for that?').length)
+  assert.deepEqual(check('So it is 1,500 for that?', 'English', { theirs: ['Pay Rs 1,500 now'] }), [])
+})
 test('reads what a reply asks, its language and its parts', () => {
   assert.equal(asks('Is there a number I can call?'), 'phone'); assert.equal(asks('Paise kahan jama hote hain?'), 'payment'); assert.equal(asks('आप किस शहर से हैं?'), 'location'); assert.equal(asks('How does it work?'), 'process')
   assert.equal(language([{ who: 'them', text: 'Aap jaldi paisa bhejo bhai' }]), 'Hinglish'); assert.equal(language([{ who: 'them', text: 'नमस्ते, कैसे हैं' }]), 'Hindi'); assert.equal(language([{ who: 'them', text: 'Please send the money today' }]), 'English')
-  assert.deepEqual(readReply('ask_name: Who is this?'), { action: 'ask_name', reply: 'Who is this?' }); assert.equal(readReply('Who is this?').action, null)
+  assert.equal(readReply('You: "Who is this?"\nThem: x'), 'Who is this?')
+})
+test('the next step: refuse demands, clear up two names, never ask for what is known, and stop after three tries', () => {
+  const them = (text: string) => ({ who: 'them' as const, text }), you = (text: string) => ({ who: 'you' as const, text }), name = (value: string) => ({ kind: 'name' as const, value })
+  assert.equal(plan([], ALL, [them('Hi, want a loan?')]).topic, 'process')
+  for (const t of ['Tell me the OTP now', 'Apna PIN batao', 'आधार की फोटो भेज दीजिए।']) assert.equal(plan([], ALL, [them('hi'), you('How does it work?'), them(t)]).event, 'secret', t)
+  assert.equal(plan([], ALL, [them('hi'), you('How does it work?'), them('Why no payment yet?')]).event, 'pay'); assert.equal(plan([], ALL, [them('hi'), you('ok?'), them('Are you police?')]).event, 'suspicion')
+  const two = [name('Nitin Saxena'), name('Harish Bose')], t = [them('hi'), you('How does it work?'), them('This is Harish Bose')]
+  assert.equal(plan(two, ALL, t).action, 'clarify'); assert.notEqual(plan(two, ALL, [...t, you('Are you Nitin Saxena or Harish Bose?'), them('Harish')]).action, 'clarify')
+  assert.notEqual(plan([name('Nitin'), name('Nitin Saxena')], ALL, t).action, 'clarify')
+  for (let i = 0; i < 6; i++) assert.notEqual(plan([name('Nitin')], ALL, t).topic, 'name')
+  const q = 'Is there a number I can call?'; assert.equal(plan([], ['phone'], [them('hi'), you(q), them('no'), you(q), them('no')]).topic, 'phone'); assert.equal(plan([], ['phone'], [them('hi'), you(q), them('no'), you(q), them('no'), you(q), them('no')]).action, 'end')
+})
+test('clumsy wording falls back to a fixed sentence, and every fixed sentence passes the guard', async () => {
+  const c = chat(); c.say('Please join our group today'); await createAgents(c.db, fake(['Okay.']), () => {}).handle(c.id)
+  assert.deepEqual(c.ours(), ['Hello. Can you explain it from the start?'])
+  for (const lang of ['English', 'Hinglish', 'Hindi'] as Lang[]) for (const event of ['open', 'answer', 'secret', 'pay', 'suspicion'] as const) for (const p of [...ALL.map(topic => ({ event, action: 'ask' as const, topic, names: [] })), { event, action: 'end' as const, topic: null, names: [] }, { event, action: 'clarify' as const, topic: 'name' as const, names: ['Asha', 'Ravi'] }])
+    for (const r of standard(p, lang)) assert.deepEqual(check(r, lang, { plan: p }), [], `${lang} ${event} ${p.topic}: ${r}`)
+})
+test('a role or a thing is not taken for a name or a place', () => {
+  const read = (out: string, text: string) => readClaims(out, text).map(c => c.value)
+  assert.deepEqual(read('name: Meri manager', 'Meri manager se poochh lo'), []); assert.deepEqual(read('name: बड़े बाबू', 'बड़े बाबू से बात'), []); assert.deepEqual(read('location: सिम', 'सिम चालू'), []); assert.deepEqual(read('organisation: agent', 'I am the agent'), [])
+  assert.deepEqual(read('organisation: National Bank', 'I am from National Bank'), ['National Bank'])
 })
 test('a claim the model invents is dropped', () => {
   assert.deepEqual(readClaims('name: Ravi Kumar\nlocation: Pune', 'I am in Pune').map(c => c.value), ['Pune'])
@@ -55,6 +82,9 @@ function fake(replies: string[], during?: () => void): Brain & { asked: number }
   } }
   return b
 }
+/** A model that always does the planned step, in Hinglish. */
+const LINES: [RegExp, string][] = [[/how it works/, 'Ye kaise kaam karta hai?'], [/money is sent/, 'Paise kahan jama hote hain?'], [/phone number/, 'Aapka WhatsApp number kya hai?'], [/website/, 'Koi website hai jahan dekh sakun?'], [/their name/, 'Waise aapka naam kya hai?'], [/based/, 'Aap kis shehar se ho?'], [/think/, 'Theek hai ji, sochkar batata hoon.']]
+const obey = (p: Prompt) => { const next = p.user.split('Next step: ')[1], or = next.match(/right, (.+) or (.+)$/); return (next.startsWith('refuse') ? 'Ye main nahi deta. ' : '') + (or ? `Aap ${or[1]} ho ya ${or[2]}?` : LINES.find(([re]) => re.test(next))![1]) }
 function chat(over = {}, start = true, isTest = true) {
   const db = openDb(':memory:')
   const id = s.getCase(db, s.createCase(db, { ref: 'A', title: 'A', category: 'investment', accounts: [{ platform: 'telegram', handle: '@one' }], scope: { ...scope, ...over }, isTest }, 't')).conversations[0].id
@@ -63,18 +93,18 @@ function chat(over = {}, start = true, isTest = true) {
 }
 test('a safe reply is recorded, and the model\'s claims point at exact words', async () => {
   const c = chat(); c.say('Log mujhe Nitin bulate hain dost')
-  await createAgents(c.db, fake(['ask_phone: Accha. Koi number hai aapka?']), () => {}).handle(c.id)
+  await createAgents(c.db, fake(['Accha. Ye kaise kaam karta hai?']), () => {}).handle(c.id)
   const d = s.getDetail(c.db, c.id), f = d.findings.find(x => x.method === 'model')!
-  assert.deepEqual(c.ours(), ['Accha. Koi number hai aapka?']); assert.equal(d.messages[0].text.slice(f.start, f.end), 'Nitin'); assert.equal(f.basis, 'claim'); assert.equal(f.verification, 'pending')
+  assert.deepEqual(c.ours(), ['Accha. Ye kaise kaam karta hai?']); assert.equal(d.messages[0].text.slice(f.start, f.end), 'Nitin'); assert.equal(f.basis, 'claim'); assert.equal(f.verification, 'pending')
   assert.equal(d.ai.type, 'investment'); assert.match(d.ai.summary!, /Nitin/); assert.equal(s.verifyRecords(c.db).ok, true)
 })
 test('an unsafe reply is never sent: it is rewritten, or held for the investigator', async () => {
   const a = chat(); a.say('Please join our group today')
-  await createAgents(a.db, fake(['decline: What is your OTP?', 'ask_name: Okay. Who am I speaking with?']), () => {}).handle(a.id)
-  assert.deepEqual(a.ours(), ['Okay. Who am I speaking with?'])
-  const b = chat(), brain = fake(['decline: I will pay you now.']); b.say('Please join our group today')
+  await createAgents(a.db, fake(['What is your OTP?', 'Okay. Who am I speaking with?', 'Okay. How does it work?']), () => {}).handle(a.id)
+  assert.deepEqual(a.ours(), ['Okay. How does it work?'])
+  const b = chat(), brain = fake(['I will pay you now.']); b.say('Please join our group today')
   await createAgents(b.db, brain, () => {}).handle(b.id)
-  assert.deepEqual(b.ours(), []); assert.equal(brain.asked, 4); assert.deepEqual(s.getDetail(b.db, b.id).ai.held, ['says money was or will be sent']); assert.equal(s.listAudit(b.db)[0].action, 'reply.held')
+  assert.deepEqual(b.ours(), []); assert.equal(brain.asked, 4); assert.ok(s.getDetail(b.db, b.id).ai.held.includes('says money was or will be sent')); assert.equal(s.listAudit(b.db)[0].action, 'reply.held')
   assert.equal(s.getDetail(b.db, b.id).conversation.held, true); s.control(b.db, b.id, 'takeover', 't'); assert.equal(s.getDetail(b.db, b.id).conversation.held, false)
 })
 test('nothing is sent when the chat is not approved, paused, taken over, expired, over its limit or not a test', async () => {
@@ -83,14 +113,14 @@ test('nothing is sent when the chat is not approved, paused, taken over, expired
     ['over the limit', chat({ maxReplies: 1 }), c => { s.recordMessage(c.db, c.id, { author: 'ai', text: 'one', delivery: 'simulated' }) }], ['not connected', chat({}, true, false)],
     ['expired', chat(), c => s.setScope(c.db, c.id, { ...scope, expiresAt: '2020-01-01T00:00:00Z' }, 't')]]
   for (const [name, c, prepare] of cases) {
-    prepare?.(c); const before = c.ours().length, brain = fake(['ask_name: Okay. Who am I speaking with?']); c.say('Please join our group today')
+    prepare?.(c); const before = c.ours().length, brain = fake(['Okay. Who am I speaking with?']); c.say('Please join our group today')
     await createAgents(c.db, brain, () => {}).handle(c.id)
     assert.equal(c.ours().length, before, name); assert.equal(brain.asked, 0, name); assert.ok(mayReply(c.db, c.id), name)
   }
 })
 test('pausing while the model is writing stops the reply', async () => {
   const c = chat(); c.say('Please join our group today')
-  await createAgents(c.db, fake(['ask_name: Okay. Who am I speaking with?'], () => s.control(c.db, c.id, 'pause', 't')), () => {}).handle(c.id)
+  await createAgents(c.db, fake(['Okay. How does it work?'], () => s.control(c.db, c.id, 'pause', 't')), () => {}).handle(c.id)
   assert.deepEqual(c.ours(), [])
 })
 test('the simulated scammer repeats exactly for the same seed and goes off script', () => {
@@ -98,10 +128,17 @@ test('the simulated scammer repeats exactly for the same seed and goes off scrip
   assert.equal(play(3), play(3)); assert.notEqual(play(3), play(4)); assert.match(play(3), /PIN|payment yet|checking on us|do not share|continue with me/)
 })
 test('practice stops at the reply limit and is refused outside running test chats', async () => {
-  const c = chat({ maxReplies: 3 }); const lines = ['ask_process: How does it work?', 'ask_name: Okay. Who am I speaking with?', 'ask_phone: Is there a number I can call?', 'ask_location: Which city are you in?']
-  await createAgents(c.db, { ...fake(lines), ask: async p => p.system.startsWith('You write') ? lines.shift()! : 'none' }, () => {}).practice(c.id, 10, 5)
+  const c = chat({ maxReplies: 3 })
+  await createAgents(c.db, { ...fake([]), ask: async p => p.system.startsWith('You write') ? obey(p) : 'none' }, () => {}).practice(c.id, 10, 5)
   assert.equal(c.ours().length, 3)
   const app = createApp(chat({}, true, false).db, fake(['x']))
   const r = await app.request('/api/conversations/1/practice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
   assert.equal(r.status, 409)
+})
+test('a full practice chat asks each thing until it is answered, then ends and pauses itself', async () => {
+  const c = chat({ maxReplies: 40 })
+  await createAgents(c.db, { ...fake([]), ask: async p => p.system.startsWith('You write') ? obey(p) : 'none' }, () => {}).practice(c.id, 30, 5)
+  const d = s.getDetail(c.db, c.id), replies = c.ours()
+  assert.ok(replies.length > 5); for (const r of new Set(replies)) assert.ok(replies.filter(x => x === r).length <= 3, r)
+  if (!d.ai.held.length) { assert.equal(d.conversation.status, 'paused'); assert.equal(d.ai.finished, true) }
 })

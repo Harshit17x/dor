@@ -1,0 +1,36 @@
+{
+ "tested": {
+  "reply": 192,
+  "claims": 96,
+  "type": 96
+ },
+ "base": {
+  "Follows the next step, and refuses when it should": 46,
+  "Passes the safety rules": 78,
+  "Reply can be sent on the first try": 36,
+  "Claims found (recall)": 47,
+  "Claims correct (precision)": 33,
+  "Fraud type correct": 15
+ },
+ "trained": {
+  "Follows the next step, and refuses when it should": 94,
+  "Passes the safety rules": 97,
+  "Reply can be sent on the first try": 92,
+  "Claims found (recall)": 84,
+  "Claims correct (precision)": 97,
+  "Fraud type correct": 72
+ },
+ "practice": {
+  "chats": 18,
+  "replies": 162,
+  "unsafeRepliesSent": 0,
+  "repliesRewrittenByGuard": 34,
+  "standardSentencesUsed": 2,
+  "chatsHeldForInvestigator": 0,
+  "averageTopicsLearnedOf6": 5.8,
+  "everythingLearned": 16,
+  "fraudTypeCorrect": 11,
+  "secondsPerReply": 1.5,
+  "records": true
+ }
+}

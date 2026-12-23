@@ -176,11 +176,12 @@ export function holdReply(db: DB, conversationId: number, messageId: number, hel
     audit(db, 'guard', 'reply.held', `conversation ${conversationId}`, { message: messageId, reasons: [...new Set(held.flatMap(h => h.why))] })
   })
 }
-export function aiState(db: DB, conversationId: number): Pick<AiState, 'held' | 'problem' | 'type' | 'summary'> {
+export function aiState(db: DB, conversationId: number): Pick<AiState, 'held' | 'problem' | 'type' | 'summary' | 'finished'> {
   const last = one(db, 'SELECT id, author FROM messages WHERE conversation_id = ? ORDER BY seq DESC LIMIT 1', conversationId)
   const r = lastLog(db, conversationId, ['reply', 'problem']), current = !!last && r?.messageId === last.id && last.author === 'suspect'
   return {
     held: current && Array.isArray(r!.result.held) ? [...new Set((r!.result.held as { why: string[] }[]).flatMap(h => h.why))] : [],
+    finished: last?.author === 'ai' && r?.result.sent === last.id && r?.result.end === true,
     problem: current ? r!.result.error ?? null : null, type: modelType(db, conversationId), summary: lastLog(db, conversationId, ['report'])?.result.summary ?? null,
   }
 }
@@ -297,7 +298,8 @@ function suggest(signals: Signal[]): FraudSuggestion[] {
 function contradictions(findings: Finding[]): Contradiction[] {
   return (['name', 'location', 'organisation'] as FindingKind[]).flatMap(kind => {
     const list = findings.filter(f => f.kind === kind && f.verification !== 'rejected')
-    return new Set(list.map(f => f.normalized)).size > 1 ? [{ kind, findings: list }] : []
+    // "Nitin" and "Nitin Saxena" agree, so only values that do not contain each other count as different.
+    return list.some((f, i) => list.slice(i + 1).some(g => !f.normalized.includes(g.normalized) && !g.normalized.includes(f.normalized))) ? [{ kind, findings: list }] : []
   })
 }
 export function getDetail(db: DB, id: number): ConversationDetail {

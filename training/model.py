@@ -1,4 +1,4 @@
-"""Runs the local model. `python model.py test OUT [ADAPTER]` answers the test set; `python model.py serve ADAPTER` answers requests line by line on stdin."""
+"""Runs the local model. `python model.py test SET OUT [ADAPTER]` answers a test set; `python model.py serve ADAPTER` answers requests line by line on stdin."""
 import json, os, sys, time
 
 os.environ["HF_HUB_OFFLINE"] = "1"  # Case text never leaves this machine.
@@ -30,9 +30,9 @@ class Model:
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "test":
-        m, t0 = Model(sys.argv[3] if len(sys.argv) > 3 else None), time.time()
-        rows = [json.loads(l) for l in open(os.path.join(HERE, "data/test.jsonl"))]
-        with open(sys.argv[2], "w") as f:
+        m, t0 = Model(sys.argv[4] if len(sys.argv) > 4 else None), time.time()
+        rows = [json.loads(l) for l in open(os.path.join(HERE, f"data/{sys.argv[2]}.jsonl"))]
+        with open(sys.argv[3], "w") as f:
             for r in rows:
                 f.write(json.dumps({**r, "output": m.answer(r["prompt"])}, ensure_ascii=False) + "\n")
         print(f"{len(rows)} answers, {(time.time() - t0) / len(rows):.2f} s each")
