@@ -42,6 +42,11 @@ test('the guard stops numbers and symbols the suspect never used', () => {
   assert.ok(check('मैं समझा नहीं। किस पर¥100 है?', 'Hindi').length); assert.ok(check('So it is 5000 for that?').length)
   assert.deepEqual(check('So it is 1,500 for that?', 'English', { theirs: ['Pay Rs 1,500 now'] }), [])
 })
+test('a garbled question does not count as asking how it works or what it costs', () => {
+  const p = { action: 'ask' as const, topic: 'process' as const, event: 'open' as const, names: [] }
+  for (const [t, l] of [['Theek hai ji. Aapkaunsa?', 'Hinglish'], ['जी ठीक है। आप किस रुकने के लिए बोल रहे हैं?', 'Hindi'], ['I see. What is your loan?', 'English']] as const) assert.deepEqual(check(t, l, { plan: p }), ['does not do the planned step'], t)
+  for (const [t, l] of [['Accha ji. Kam se kam kitne se shuru hota hai?', 'Hinglish'], ['जी। इसका कोई शुल्क है क्या?', 'Hindi'], ['I see. Is there any charge for this?', 'English']] as const) assert.deepEqual(check(t, l, { plan: p }), [], t)
+})
 test('reads what a reply asks, its language and its parts', () => {
   assert.equal(asks('Is there a number I can call?'), 'phone'); assert.equal(asks('Paise kahan jama hote hain?'), 'payment'); assert.equal(asks('आप किस शहर से हैं?'), 'location'); assert.equal(asks('How does it work?'), 'process')
   assert.equal(language([{ who: 'them', text: 'Aap jaldi paisa bhejo bhai' }]), 'Hinglish'); assert.equal(language([{ who: 'them', text: 'नमस्ते, कैसे हैं' }]), 'Hindi'); assert.equal(language([{ who: 'them', text: 'Please send the money today' }]), 'English')

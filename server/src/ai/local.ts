@@ -1,17 +1,22 @@
 // Runs our own model as a local process. It starts when first needed and stops after a quiet spell, to give the memory back.
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { resolve } from 'node:path'
 import type { Prompt } from './prompt.ts'
 
 export interface Brain { ready(): boolean; note(): string; ask(p: Prompt, temp?: number): Promise<string>; close(): void }
 
-const PYTHON = 'training/.venv/bin/python', ADAPTER = 'training/adapters/dor', IDLE = 5 * 60_000, LIMIT = 90_000
+const PYTHON = 'training/.venv/bin/python', ADAPTER = process.env.DOR_ADAPTER ?? 'training/adapters/dor', IDLE = 5 * 60_000, LIMIT = 90_000
 export function localBrain(): Brain {
   let child: ChildProcess | null = null, up: Promise<void> | null = null, idle: NodeJS.Timeout | undefined, n = 0, failed = ''
   const waiting = new Map<number, { ok: (t: string) => void; no: (e: Error) => void }>()
-  const installed = () => [PYTHON, 'training/models/base/model.safetensors', `${ADAPTER}/adapters.safetensors`].every(f => existsSync(f))
+  /** The trained part names the base model it belongs to, so both must be here. */
+  const installed = () => {
+    if (![PYTHON, `${ADAPTER}/adapters.safetensors`, `${ADAPTER}/adapter_config.json`].every(f => existsSync(f))) return false
+    const base = (JSON.parse(readFileSync(`${ADAPTER}/adapter_config.json`, 'utf8')) as { base?: string }).base ?? 'base'
+    return existsSync(`training/models/${base}/model.safetensors`)
+  }
   function close() {
     clearTimeout(idle); const c = child; child = null; up = null; c?.kill()
     for (const w of waiting.values()) w.no(new Error('The AI model stopped.')); waiting.clear()

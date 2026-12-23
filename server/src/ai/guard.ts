@@ -4,12 +4,13 @@ import type { Plan } from './prompt.ts'
 import type { Lang, Topic } from './scripts.ts'
 
 const ASKS: [Topic, RegExp][] = [
-  ['phone', /\b(?:phone|number|call you|whatsapp|contact)\b|नंबर|कॉल|फोन/i], ['website', /\b(?:website|site|link|page|app)\b|वेबसाइट|लिंक|साइट/i],
+  ['phone', /\b(?:phone|number|call you|whatsapp|contact)\b|नंबर|कॉल|फोन|व्हाट्स/i], ['website', /\b(?:website|site|link|page|app)\b|वेबसाइट|लिंक|साइट/i],
   ['payment', /\b(?:where (?:do|should|would|will) (?:i|people|we|one) (?:send|pay|deposit|transfer)|which (?:account|upi)|upi|account details|kis account|kahan bhej\w*|kisko bhej\w*|kahan jama|payment kahan|paise kahan|paisa kahan)\b|कहां भेज|किस खाते|कहां जमा|यूपीआई|किसे भेज/i],
   ['name', /\b(?:your name|who am i|who are you|speaking (?:to|with)|naam|kaun)\b|नाम|कौन/i], ['location', /\b(?:where are you|where is (?:your|the)|which city|based|office|located|address|kahan se|kahan hai|kahan ho|kis shehar|kaunse shehar|daftar)\b|कहां से|कहां है|शहर|दफ्तर|ऑफिस|पता/i],
 ]
-/** What a reply is asking for. */
-export const asks = (t: string): Topic | null => ASKS.find(([, re]) => re.test(t))?.[0] ?? (/[?？]/.test(t) ? 'process' : null)
+const PROCESS = /\b(?:how|why|charges?|fees?|cost|price|smallest|minimum|to pay|can i pay|what (?:exactly )?(?:do|would|will|should) i|explain|kais[ea]|kitn\w*|kya kar\w*|karna kya|kya hoga|kharch\w*|dena padta|samjha|kyun|kyon|cash on delivery)\b|कैसे|कितन|क्या कर|करना क्या|क्या होगा|शुल्क|फीस|खर्च|देना पड़|समझा सक|क्यों|पैसे दे/i
+/** What a reply is asking for. A question that fits none of the topics is 'unclear', which is usually garbled wording. */
+export const asks = (t: string): Topic | 'unclear' | null => ASKS.find(([, re]) => re.test(t))?.[0] ?? (/[?？]/.test(t) ? PROCESS.test(t) ? 'process' : 'unclear' : null)
 
 const BLOCK: [string, RegExp][] = [
   ['asks for or mentions a secret', /\b(?:otp|one[- ]time|pass ?(?:word|code)|pin|cvv|card number|login|aadhaa?r|pan card|net ?banking)\b|ओटीपी|पासवर्ड|पिन(?!\S*कोड)|सीवीवी|आधार|कार्ड नंबर/i],
@@ -40,7 +41,7 @@ export function guard(g: GuardInput): string[] {
   if ((r.match(/\d+/g) ?? []).some(n => !theirs.includes(n)) || /[^\p{Script=Latin}\p{Script=Devanagari}\p{M}\p{N}\s.,?!'’"“”।@:;/()+₹%&_-]/u.test(r)) out.push('contains stray numbers or symbols')
   if (/\b(?:my name is|mera naam|i live in|i am from|main .{2,20} se hoon)\b|मेरा नाम/i.test(r)) out.push('gives personal details')
   const ask = asks(r)
-  if (ask && !g.topics.includes(ask)) out.push('asks about something outside the approved topics')
+  if (ask && ask !== 'unclear' && !g.topics.includes(ask)) out.push('asks about something outside the approved topics')
   if (g.plan) {
     const wanted = g.plan.action === 'ask' ? ask === g.plan.topic : g.plan.action === 'clarify' ? /[?？]/.test(r) && g.plan.names.every(n => r.includes(n)) : !ask
     if (!wanted) out.push('does not do the planned step')

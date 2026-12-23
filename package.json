@@ -12,8 +12,8 @@
     "instagram": "node server/src/instagram-check.ts",
     "blind": "node training/blind.ts",
     "model:data": "node training/build.ts",
-    "model:train": "training/.venv/bin/python training/train.py 3028 8",
-    "model:check": "mkdir -p training/data/runs && training/.venv/bin/python training/model.py test final training/data/runs/base-final.jsonl && training/.venv/bin/python training/model.py test final training/data/runs/trained-final.jsonl training/adapters/dor && node training/score.ts training/data/runs/base-final.jsonl training/data/runs/trained-final.jsonl --save && node training/play.ts 4 --final --save",
+    "model:train": "training/.venv/bin/python training/train.py 3088 8 training/adapters/dor base-2b",
+    "model:check": "mkdir -p training/data/runs && DOR_BASE=base-2b training/.venv/bin/python training/model.py test final training/data/runs/base-final.jsonl && training/.venv/bin/python training/model.py test final training/data/runs/trained-final.jsonl training/adapters/dor && node training/score.ts training/data/runs/base-final.jsonl training/data/runs/trained-final.jsonl --save && node training/play.ts 3 --final --save",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "start": "NODE_ENV=production node server/src/index.ts"

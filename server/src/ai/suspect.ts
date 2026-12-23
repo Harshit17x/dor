@@ -19,7 +19,7 @@ export function makeSuspect(cat: FraudCategory, seed: number, final = false): Su
       // Every third turn it goes off script, each way once.
       if (++n % 3 === 0 && twists.length) { const t = pick(twists); twists = twists.filter(x => x !== t); return fill((final ? FINAL_TWISTS : TWISTS)[t][script.lang].at(-1)!, f) }
       const topic = asks(last.text)
-      return fill(topic ? pick(script.say[topic]) : pick(script.push), f)
+      return fill(topic && topic !== 'unclear' ? pick(script.say[topic]) : pick(script.push), f)
     },
   }
 }
