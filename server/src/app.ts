@@ -4,6 +4,10 @@ import { EventEmitter } from 'node:events'
 import type { Scope, Verification } from '../../shared/types.ts'
 import type { DB } from './db.ts'
 import * as store from './store.ts'
+import { createAgents } from './ai/agents.ts'
+import type { Brain } from './ai/local.ts'
+
+const NO_BRAIN: Brain = { ready: () => false, note: () => 'The AI model is switched off, so it is not replying.', ask: async () => { throw new Error('No model.') }, close: () => {} }
 
 const ACTOR = 'investigator' // Named sign-in arrives with Phase 7.
 const PLATFORMS = ['telegram', 'instagram', 'whatsapp', 'messenger', 'x', 'web']
@@ -45,10 +49,12 @@ function readCase(b: Body): store.NewCase {
   }
 }
 
-export function createApp(db: DB) {
+export function createApp(db: DB, brain: Brain = NO_BRAIN) {
   const app = new Hono()
   const bus = new EventEmitter().setMaxListeners(0)
   const changed = () => bus.emit('change')
+  const agents = createAgents(db, brain, changed)
+  const detail = (n: number) => { const d = store.getDetail(db, n); return { ...d, ai: { ...d.ai, ...agents.state(n) } } }
   const id = (c: Context) => {
     const n = Number(c.req.param('id'))
     if (!Number.isInteger(n)) throw new store.Refused('Bad id.', 400)
@@ -67,22 +73,22 @@ export function createApp(db: DB) {
     await next()
   })
 
-  app.get('/api/overview', c => c.json(store.overview(db)))
+  app.get('/api/overview', c => c.json(store.overview(db, { ready: brain.ready(), note: brain.note() })))
   app.get('/api/cases', c => c.json(store.listCases(db)))
   app.get('/api/cases/:id', c => c.json(store.getCase(db, id(c))))
   app.post('/api/cases', async c => {
     const caseId = store.createCase(db, readCase(await body(c)), ACTOR); changed()
     return c.json({ id: caseId }, 201)
   })
-  app.get('/api/conversations/:id', c => c.json(store.getDetail(db, id(c))))
+  app.get('/api/conversations/:id', c => c.json(detail(id(c))))
   app.post('/api/conversations/:id/control', async c => {
     const action = oneOf<store.Control>(await body(c), 'action', ['approve', 'pause', 'resume', 'takeover', 'release', 'stop'])
     store.control(db, id(c), action, ACTOR); changed()
-    return c.json(store.getDetail(db, id(c)))
+    return c.json(detail(id(c)))
   })
   app.post('/api/conversations/:id/scope', async c => {
     store.setScope(db, id(c), readScope(await body(c)), ACTOR); changed()
-    return c.json(store.getDetail(db, id(c)))
+    return c.json(detail(id(c)))
   })
   app.post('/api/conversations/:id/messages', async c => {
     const b = await body(c), message = text(b, 'text')
@@ -96,8 +102,21 @@ export function createApp(db: DB) {
       if (!conv.simulated) throw new store.Refused('This platform is not connected yet, so the reply was not sent.')
       store.recordMessage(db, conv.id, { author: 'investigator', text: message, delivery: 'simulated' })
     }
+    if (b.as === 'suspect') void agents.handle(conv.id)
     changed()
-    return c.json(store.getDetail(db, conv.id), 201)
+    return c.json(detail(conv.id), 201)
+  })
+  app.post('/api/conversations/:id/practice', async c => {
+    const n = id(c), b = await body(c)
+    if (b.stop === true) agents.stopPractice(n)
+    else {
+      // Fails at once if practice is not allowed here; otherwise it carries on after this request ends.
+      const running = agents.practice(n, 10, undefined, 900)
+      await Promise.race([running, new Promise(r => setTimeout(r, 30))])
+      running.catch(e => { if (!(e instanceof store.Refused)) console.error(e) })
+    }
+    changed()
+    return c.json(detail(n))
   })
   const VERDICTS = ['pending', 'accepted', 'rejected']
   app.patch('/api/findings/:id', async c => {

@@ -13,8 +13,8 @@ export const useShell = () => useContext(Ctx)
 export const framed = window.top !== window.self
 export const wide = () => innerWidth >= 1100
 
-const line = (c: ConversationSummary) => c.status === 'awaiting_approval' ? 'Waiting for you: approve it to start' : c.status === 'paused' ? 'Waiting for you: paused' : c.lastMessage?.text ?? 'No messages yet'
-export const waits = (c: ConversationSummary) => c.status === 'awaiting_approval' || c.status === 'paused'
+const line = (c: ConversationSummary) => c.status === 'awaiting_approval' ? 'Waiting for you: approve it to start' : c.status === 'paused' ? 'Waiting for you: paused' : c.held ? 'Waiting for you: AI reply held back' : c.lastMessage?.text ?? 'No messages yet'
+export const waits = (c: ConversationSummary) => c.status === 'awaiting_approval' || c.status === 'paused' || c.held
 
 export function Shell({ path, o, children }: { path: string; o: Overview | null; children: ReactNode }) {
   const [panel, setPanel] = useState(wide)

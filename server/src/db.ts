@@ -55,6 +55,10 @@ export function openDb(path: string): DB {
     CREATE TABLE IF NOT EXISTS audit (
       id INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL,
       target TEXT NOT NULL, detail TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS agent_log (
+      id INTEGER PRIMARY KEY, at TEXT NOT NULL, conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+      message_id INTEGER REFERENCES messages(id), agent TEXT NOT NULL, result TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS agent_log_conversation ON agent_log (conversation_id, id);
 
     CREATE TRIGGER IF NOT EXISTS messages_no_update BEFORE UPDATE ON messages
       BEGIN SELECT RAISE(ABORT, 'original messages cannot be changed'); END;

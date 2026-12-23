@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { ConversationDetail, Finding, Match, Message, Scope } from '../../../shared/types.ts'
 import { api, useData } from '../api.ts'
-import { BASIS, FAMILY, FAMILY_NAME, fmtDay, fmtTime, KIND, plural, VERDICT, type Family } from '../labels.ts'
+import { BASIS, CATEGORY, FAMILY, FAMILY_NAME, fmtDay, fmtTime, KIND, plural, VERDICT, type Family } from '../labels.ts'
 import { bring } from '../motion.ts'
 import { Face } from '../Cast.tsx'
 import { Icon } from '../icons.tsx'
@@ -41,12 +41,14 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
     <div className="tabs" role="group" aria-label="Show">{([['details', 'Details'], ['signs', 'Signs of fraud'], ['limits', 'Limits']] as const).map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
     <div className="side-body" key={tab}>
       {tab === 'details' && <>
+        {d.ai.summary && <><h3>So far</h3><p className="group pad">{d.ai.summary}</p></>}
         {open && <><h3>Controls</h3><div className="group">
           <Switch label="Chat running" note={c.status === 'active' ? 'Turn off to pause it' : 'Paused'} on={c.status === 'active'} disabled={busy} onChange={() => control(c.status === 'active' ? 'pause' : 'resume')} />
-          <Switch label="AI replies" note={c.control !== 'ai' ? 'You are replying' : o && !o.model.ready ? 'Model not trained yet' : 'Turn off to reply yourself'} on={c.control === 'ai'} disabled={busy} onChange={() => control(c.control === 'ai' ? 'takeover' : 'release')} /></div></>}
+          <Switch label="AI replies" note={c.control !== 'ai' ? 'You are replying' : o && !o.model.ready ? 'Model not installed' : !c.simulated ? 'Waits until this platform is connected' : 'Turn off to reply yourself'} on={c.control === 'ai'} disabled={busy} onChange={() => control(c.control === 'ai' ? 'takeover' : 'release')} /></div></>}
         {!d.findings.length && <p className="quiet">Phone numbers, UPI IDs, websites and names appear here as the suspect gives them away.</p>}
         {d.contradictions.map(k => <p className="conflict" key={k.kind}><b>Two different answers for {KIND[k.kind].toLowerCase()}:</b> {k.findings.map(f => f.correctedValue ?? f.value).join(', ')}</p>)}
         {(['money', 'contact', 'identity'] as Family[]).map(fam => { const list = d.findings.filter(f => FAMILY[f.kind] === fam); return list.length > 0 && <section key={fam}><h3>{FAMILY_NAME[fam]}</h3><div className="group">{list.map(f => <Card key={f.id} f={f} matches={matchesOf.get(f.id) ?? []} hot={hot === f.id} setHot={setHot} show={() => { setHot(f.id); show(`w${f.id}`) }} />)}</div></section> })}</>}
+      {tab === 'signs' && d.ai.type && <p className="quiet">The AI model read this chat as: <b>{CATEGORY[d.ai.type].toLowerCase()}</b>. Check it against the signs below.</p>}
       {tab === 'signs' && <Pattern list={d.suggestions} messages={d.messages} onPick={mid => show(`m${mid}`)} />}
       {tab === 'limits' && <><h3>Goal</h3><p className="group pad">{c.scope.objective}</p>
         <h3>Replies used</h3><div className="group pad"><p className="between"><span>{c.repliesUsed} of {c.scope.maxReplies}</span><small>Stops on {fmtDay(c.scope.expiresAt)}</small></p><div className="meter" role="meter" aria-valuemin={0} aria-valuemax={c.scope.maxReplies} aria-valuenow={c.repliesUsed} aria-label="AI replies used"><i className="main" style={{ width: `${Math.min(100, c.repliesUsed / c.scope.maxReplies * 100)}%` }} /></div></div>
@@ -60,7 +62,9 @@ function View({ d, focus, loadError }: { d: ConversationDetail; focus: number | 
         : c.status === 'awaiting_approval' ? <div className="empty small"><h2>Start this chat?</h2><p>{c.scope.objective}</p><p className="quiet">Up to {c.scope.maxReplies} replies, until {fmtDay(c.scope.expiresAt)}. Nothing is sent before you approve.</p><button className="btn primary big" disabled={busy} onClick={() => control('approve')}>Approve chat</button></div>
           : <div className="empty small"><h2>No messages yet</h2><p>Messages appear here as they arrive.</p></div>}
       {(error || loadError) && <Problem text={(error ?? loadError)!} />}
-      {open && <Composer d={d} />}
+      {d.ai.held.length > 0 && open && c.control === 'ai' && <p className="held" role="status"><Icon name="shield" size={18} /><span><b>The AI's reply was held back.</b> It {list(d.ai.held)}. Turn off "AI replies" to answer yourself.</span></p>}
+      {d.ai.problem && open && <Problem text={`The AI could not reply. ${d.ai.problem}`} />}
+      {open && <Composer d={d} ready={!!o?.model.ready} />}
       {stopping && <Dialog title="Stop this chat?" onClose={() => setStopping(false)}><p>No more replies will be sent, and it cannot be restarted. The messages are kept.</p><div className="row-end"><button className="btn" onClick={() => setStopping(false)}>Keep going</button><button className="btn danger" disabled={busy} onClick={async () => { await control('stop'); setStopping(false) }}>Stop chat</button></div></Dialog>}
       {scoping && <ScopeDialog id={c.id} scope={c.scope} onClose={() => setScoping(false)} />}
     </Split>
@@ -89,7 +93,8 @@ function ScopeDialog({ id, scope, onClose }: { id: number; scope: Scope; onClose
   )
 }
 
-function Composer({ d }: { d: ConversationDetail }) {
+const list = (l: string[]) => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`
+function Composer({ d, ready }: { d: ConversationDetail; ready: boolean }) {
   const c = d.conversation
   const mine = c.control === 'investigator' && c.status === 'active'
   const [as, setAs] = useState<'suspect' | 'investigator'>('suspect')
@@ -100,6 +105,7 @@ function Composer({ d }: { d: ConversationDetail }) {
   const send = async (e: FormEvent) => { e.preventDefault(); if (text.trim() && await act(() => api(`/conversations/${c.id}/messages`, { method: 'POST', body: { text, as: role } }))) setText('') }
   return (
     <form className="composer" onSubmit={send}>
+      {c.simulated && c.control === 'ai' && c.status === 'active' && ready && <button type="button" className={`btn small ${d.ai.practising ? '' : 'primary'}`} disabled={busy} onClick={() => act(() => api(`/conversations/${c.id}/practice`, { method: 'POST', body: { stop: d.ai.practising } }))}>{d.ai.practising ? 'Stop practice' : 'Practise with a test scammer'}</button>}
       {c.simulated && mine && <div className="seg" role="group" aria-label="Write as"><button type="button" aria-pressed={role === 'suspect'} onClick={() => setAs('suspect')}>As the suspect</button><button type="button" aria-pressed={role === 'investigator'} onClick={() => setAs('investigator')}>As you</button></div>}
       <div className="field"><textarea aria-label={role === 'suspect' ? 'Test message, written as the suspect' : 'Your reply'} rows={1} value={text} placeholder={role === 'suspect' ? 'Write as the suspect to test it' : 'Write a reply'} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) void send(e) }} />
         <button className="send" disabled={busy || !text.trim()} aria-label={role === 'suspect' ? 'Add test message' : 'Send reply'}><Icon name="send" size={20} /></button></div>
@@ -111,7 +117,7 @@ function Composer({ d }: { d: ConversationDetail }) {
 function Messages({ d, focus, hot, pick }: { d: ConversationDetail; focus: number | null; hot: number | null; pick: (id: number) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const byMessage = useMemo(() => Map.groupBy(d.findings, f => f.messageId), [d.findings])
-  const count = d.messages.length
+  const count = d.messages.length + Number(d.ai.writing) + d.ai.held.length
   const opened = useRef(count)
   useLayoutEffect(() => {
     const el = box.current!, mark = focus ? document.getElementById(`w${focus}`) : null
@@ -124,7 +130,7 @@ function Messages({ d, focus, hot, pick }: { d: ConversationDetail; focus: numbe
     <div className="scroll" ref={box} tabIndex={0} aria-label="Messages"><ol className="messages">{d.messages.map(m => {
       const label = fmtDay(m.sentAt), head = label !== day; day = label
       return <li key={m.id} id={`m${m.id}`} className={m.author}>{head && <div className="day">{label}</div>}<div className="bubble"><p>{marked(m, byMessage.get(m.id) ?? [], hot, pick)}</p><footer title={`SHA-256 ${m.hash}`}>{m.author === 'ai' ? 'AI' : m.author === 'investigator' ? 'You' : d.conversation.account.displayName || 'Them'}, {fmtTime(m.sentAt)}{m.delivery === 'failed' && ', not delivered'}</footer></div></li>
-    })}</ol></div>
+    })}{d.ai.writing && <li className="ai"><div className="bubble typing" role="status" aria-label="The AI is writing"><i /><i /><i /></div></li>}</ol></div>
   )
 }
 
@@ -149,7 +155,7 @@ function Card({ f, matches, hot, setHot, show }: { f: Finding; matches: Match[];
       <div className="finding-body">
         {editing ? <form onSubmit={async e => { e.preventDefault(); if (await patch({ correctedValue: String(new FormData(e.currentTarget).get('v')), verification: 'accepted' })) setEditing(false) }}><input name="v" defaultValue={f.correctedValue ?? f.value} aria-label="Corrected value" autoFocus onKeyDown={e => { if (e.key === 'Escape') setEditing(false) }} /><button className="btn small primary" disabled={busy}>Save</button></form>
           : <button className="value" onClick={show} title="Show in the chat">{f.correctedValue ?? f.value}</button>}
-        <small>{KIND[f.kind]}{f.basis !== 'observed' && `, ${BASIS[f.basis].toLowerCase()}`}{f.verification !== 'pending' && `. ${VERDICT[f.verification]}`}{f.correctedValue && `. Was ${f.value}`}</small>
+        <small>{KIND[f.kind]}{f.method === 'model' && ', read by the AI'}{f.basis !== 'observed' && `, ${BASIS[f.basis].toLowerCase()}`}{f.verification !== 'pending' && `. ${VERDICT[f.verification]}`}{f.correctedValue && `. Was ${f.value}`}</small>
         {others.length > 0 && f.verification !== 'rejected' && <Link to={`/matches?m=${matches[0].id}`} className="also" title={others.join(', ')}><Icon name="matches" size={16} />{others.length === 1 ? `Also given by ${others[0]}` : `Also given by ${plural(others.length, 'other account')}`}</Link>}
         {error && <Problem text={error} />}
       </div>

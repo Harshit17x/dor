@@ -1,5 +1,5 @@
 import type {
-  Account, AccountProfile, AuditEntry, Author, Case, CaseSummary, Contradiction, Conversation,
+  Account, AiState, AccountProfile, AuditEntry, Author, Case, CaseSummary, Contradiction, Conversation,
   ConversationDetail, ConversationSummary, Finding, FindingKind, FraudCategory, FraudSuggestion,
   Match, MatchSide, Message, Overview, Platform, Scope, Signal, Verification,
 } from '../../shared/types.ts'
@@ -147,6 +147,44 @@ function analyse(db: DB, conversationId: number, messageId: number, text: string
   for (const s of detectSignals(text)) run(db, 'INSERT INTO signals (conversation_id,message_id,category,label,start,"end") VALUES (?,?,?,?,?,?)', conversationId, messageId, s.category, s.label, s.start, s.end)
 }
 
+// ---------- what the agents add ----------
+export function logAgent(db: DB, conversationId: number, agent: string, messageId: number | null, result: Record<string, unknown>) {
+  run(db, 'INSERT INTO agent_log (at,conversation_id,message_id,agent,result) VALUES (?,?,?,?,?)', new Date().toISOString(), conversationId, messageId, agent, JSON.stringify(result))
+}
+const lastLog = (db: DB, conversationId: number, agents: string[]): { agent: string; messageId: number | null; result: Row } | null => {
+  const r = one(db, `SELECT * FROM agent_log WHERE conversation_id = ? AND agent IN (${agents.map(() => '?')}) ORDER BY id DESC LIMIT 1`, conversationId, ...agents)
+  return r ? { agent: r.agent, messageId: r.message_id, result: JSON.parse(r.result) } : null
+}
+export const modelType = (db: DB, conversationId: number): FraudCategory | null => lastLog(db, conversationId, ['fraud type'])?.result.type ?? null
+/** Saves names, companies and places the model read. The rules win where both marked the same words. */
+export function addClaims(db: DB, conversationId: number, messageId: number, claims: { kind: FindingKind; value: string; start: number; end: number }[]) {
+  tx(db, () => {
+    const text = one(db, 'SELECT text FROM messages WHERE id = ? AND conversation_id = ?', messageId, conversationId)?.text as string
+    for (const c of claims) {
+      if (text?.slice(c.start, c.end) !== c.value) continue
+      if (one(db, 'SELECT 1 FROM findings WHERE message_id = ? AND start < ? AND "end" > ?', messageId, c.end, c.start)) continue
+      const id = Number(run(db, 'INSERT INTO findings (conversation_id,message_id,kind,value,normalized,start,"end",basis,method) VALUES (?,?,?,?,?,?,?,?,?)',
+        conversationId, messageId, c.kind, c.value, c.value.toLowerCase(), c.start, c.end, 'claim', 'model').lastInsertRowid)
+      audit(db, 'ai', 'finding.recorded', `finding ${id}`, { kind: c.kind, message: messageId, basis: 'claim' })
+    }
+  })
+}
+/** The guard refused every reply the model wrote. Nothing was sent; an investigator has to look. */
+export function holdReply(db: DB, conversationId: number, messageId: number, held: { text: string; why: string[] }[]) {
+  tx(db, () => {
+    logAgent(db, conversationId, 'reply', messageId, { held })
+    audit(db, 'guard', 'reply.held', `conversation ${conversationId}`, { message: messageId, reasons: [...new Set(held.flatMap(h => h.why))] })
+  })
+}
+export function aiState(db: DB, conversationId: number): Pick<AiState, 'held' | 'problem' | 'type' | 'summary'> {
+  const last = one(db, 'SELECT id, author FROM messages WHERE conversation_id = ? ORDER BY seq DESC LIMIT 1', conversationId)
+  const r = lastLog(db, conversationId, ['reply', 'problem']), current = !!last && r?.messageId === last.id && last.author === 'suspect'
+  return {
+    held: current && Array.isArray(r!.result.held) ? [...new Set((r!.result.held as { why: string[] }[]).flatMap(h => h.why))] : [],
+    problem: current ? r!.result.error ?? null : null, type: modelType(db, conversationId), summary: lastLog(db, conversationId, ['report'])?.result.summary ?? null,
+  }
+}
+
 // ---------- correlation ----------
 const EXACT = new Set<FindingKind>(['phone', 'email', 'upi', 'bank', 'wallet', 'url', 'handle'])
 const MATCH_NAMES: Partial<Record<FindingKind, string>> = { phone: 'phone number', email: 'email address', upi: 'UPI ID', bank: 'bank account', wallet: 'wallet address', url: 'website', handle: 'account handle' }
@@ -234,7 +272,7 @@ function summaries(db: DB, where = '', ...p: any[]): ConversationSummary[] {
     return {
       ...toConversation(r), caseRef: r.ref, caseTitle: r.title,
       account: { id: r.account_id, caseId: r.case_id, platform: r.platform, handle: r.handle, displayName: r.display_name },
-      messageCount: r.mc, findingCount: r.fc, repliesUsed: r.rc,
+      messageCount: r.mc, findingCount: r.fc, repliesUsed: r.rc, held: r.status === 'active' && r.control === 'ai' && aiState(db, r.id).held.length > 0,
       lastMessage: last ? { text: last.text, at: last.sent_at, author: last.author } : null,
     }
   }).sort((x, y) => (y.lastMessage?.at ?? y.createdAt).localeCompare(x.lastMessage?.at ?? x.createdAt))
@@ -270,6 +308,7 @@ export function getDetail(db: DB, id: number): ConversationDetail {
     conversation: summaries(db, 'WHERE c.id = ?', id)[0],
     messages: all(db, 'SELECT * FROM messages WHERE conversation_id = ? ORDER BY seq', id).map(toMessage),
     findings, signals, suggestions: suggest(signals), contradictions: contradictions(findings), matches: listMatches(db, id),
+    ai: { writing: false, practising: false, ...aiState(db, id) },
   }
 }
 export function getAccount(db: DB, id: number): AccountProfile {
@@ -290,7 +329,7 @@ export function getAccount(db: DB, id: number): AccountProfile {
   ]
   return { account: toAccount(r), caseRef: r.ref, caseTitle: r.title, conversations: cs, findings, suggestions: suggest(signals), contradictions: cons, matches: cs.flatMap(c => listMatches(db, c.id)), openQuestions }
 }
-export function overview(db: DB): Overview {
+export function overview(db: DB, model: Overview['model']): Overview {
   const conversations = summaries(db)
   const n = (s: string) => conversations.filter(c => c.status === s).length
   const matches = listMatches(db)
@@ -299,6 +338,6 @@ export function overview(db: DB): Overview {
     counts: { active: n('active'), awaiting: n('awaiting_approval'), paused: n('paused'), completed: n('completed'), pendingMatches: matches.filter(m => m.status === 'pending').length, findings: f.n, unverified: f.p ?? 0 },
     conversations, matches, connections: connections(),
     knots: all(db, "SELECT f.*, m.sent_at FROM findings f JOIN messages m ON m.id = f.message_id WHERE f.verification <> 'rejected' ORDER BY m.sent_at").map(r => ({ findingId: r.id, conversationId: r.conversation_id, kind: r.kind, normalized: r.normalized, value: r.corrected_value ?? r.value, at: r.sent_at })),
-    model: { ready: false, note: 'The AI model is not trained yet, so it is not replying.' },
+    model,
   }
 }

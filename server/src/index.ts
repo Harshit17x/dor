@@ -2,9 +2,12 @@ import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { openDb } from './db.ts'
 import { createApp } from './app.ts'
+import { localBrain } from './ai/local.ts'
 
 const port = Number(process.env.PORT ?? 8787)
-const app = createApp(openDb(process.env.DOR_DB ?? 'data/dor.db'))
+const brain = localBrain()
+for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { brain.close(); process.exit(0) })
+const app = createApp(openDb(process.env.DOR_DB ?? 'data/dor.db'), brain)
 if (process.env.NODE_ENV === 'production') {
   app.use('/*', serveStatic({ root: './dist' }))
   app.get('/*', serveStatic({ path: './dist/index.html' }))

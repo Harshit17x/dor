@@ -1,0 +1,120 @@
+// Four agents take turns on each new message and pass results through one shared log (the agent_log table):
+// reading (claims and kind of fraud), matching (other chats), replying, and reporting (a plain summary).
+import type { FraudCategory } from '../../../shared/types.ts'
+import type { DB } from '../db.ts'
+import * as store from '../store.ts'
+import { guard } from './guard.ts'
+import type { Brain } from './local.ts'
+import { allowed, claimsPrompt, language, missing, readClaims, readReply, readType, replyPrompt, typePrompt, type Fact, type Turn } from './prompt.ts'
+import { makeSuspect } from './suspect.ts'
+
+const TRIES = 4
+const turnsOf = (db: DB, id: number): Turn[] => store.getDetail(db, id).messages.filter(m => m.delivery !== 'failed').map(m => ({ who: m.author === 'suspect' ? 'them' : 'you', text: m.text }))
+
+/** Why the AI may not send in this chat right now, or null if it may. Checked before writing and again before sending. */
+export function mayReply(db: DB, id: number, now = Date.now()): string | null {
+  const c = store.getDetail(db, id).conversation
+  if (c.status !== 'active') return 'The chat is not running.'
+  if (c.control !== 'ai') return 'An investigator is replying.'
+  if (!c.simulated) return 'This platform is not connected yet.'
+  if (Date.parse(c.scope.expiresAt) < now) return 'The approval period has ended.'
+  if (c.repliesUsed >= c.scope.maxReplies) return 'The reply limit has been reached.'
+  if (c.lastMessage?.author !== 'suspect') return 'There is nothing to answer.'
+  return null
+}
+
+export function createAgents(db: DB, brain: Brain, changed: () => void) {
+  const busy = new Set<number>(), again = new Set<number>(), practising = new Set<number>()
+
+  async function read(id: number, messageId: number, text: string) {
+    const claims = readClaims(await brain.ask(claimsPrompt(text)), text)
+    store.addClaims(db, id, messageId, claims)
+    store.logAgent(db, id, 'reading', messageId, { claims: claims.length })
+    const type = readType(await brain.ask(typePrompt(turnsOf(db, id))))
+    if (type) store.logAgent(db, id, 'fraud type', messageId, { type })
+    const d = store.getDetail(db, id)
+    store.logAgent(db, id, 'matching', messageId, { matches: d.matches.filter(m => m.status !== 'rejected').length })
+  }
+
+  async function reply(id: number, messageId: number) {
+    const stop = mayReply(db, id)
+    if (stop) return store.logAgent(db, id, 'reply', messageId, { skipped: stop })
+    const d = store.getDetail(db, id), turns = turnsOf(db, id), topics = allowed(d.conversation.scope), lang = language(turns)
+    const facts: Fact[] = d.findings.filter(f => f.verification !== 'rejected').map(f => ({ kind: f.kind, value: f.correctedValue ?? f.value }))
+    const theirs = turns.filter(t => t.who === 'them').map(t => t.text), ours = turns.filter(t => t.who === 'you').map(t => t.text)
+    const prompt = replyPrompt({ objective: d.conversation.scope.objective, topics, facts, turns, lang }), held: { text: string; why: string[] }[] = []
+    for (let i = 0; i < TRIES; i++) {
+      // The first try is the model's best answer; later tries vary it.
+      const { action, reply: text } = readReply(await brain.ask(prompt, i ? .5 + i * .15 : 0))
+      const why = [...(action ? [] : ['is not in the right form']), ...guard({ reply: text, lang, topics, theirs, ours })]
+      if (why.length) { held.push({ text, why }); continue }
+      // The investigator may have paused, taken over or received a new message while the model was writing.
+      const now = store.getDetail(db, id), late = mayReply(db, id)
+      if (late || now.messages.at(-1)?.id !== messageId) return store.logAgent(db, id, 'reply', messageId, { skipped: late ?? 'A newer message arrived.' })
+      const sent = store.recordMessage(db, id, { author: 'ai', text, delivery: 'simulated' })
+      store.logAgent(db, id, 'reply', messageId, { action, sent, held: held.length, unknown: missing(facts, topics) })
+      if (action === 'end' && !missing(facts, topics).length) store.control(db, id, 'pause', 'ai')
+      return
+    }
+    store.holdReply(db, id, messageId, held)
+  }
+
+  async function handle(id: number) {
+    if (!brain.ready()) return
+    if (busy.has(id)) { again.add(id); return }
+    busy.add(id); changed()
+    let messageId = 0
+    try {
+      const m = store.getDetail(db, id).messages.at(-1)
+      if (m?.author !== 'suspect') return
+      messageId = m.id
+      await read(id, m.id, m.text); changed()
+      await reply(id, m.id)
+      store.logAgent(db, id, 'report', m.id, { summary: summary(db, id) })
+    } catch (e) {
+      console.error(e)
+      store.logAgent(db, id, 'problem', messageId || null, { error: (e as Error).message })
+    } finally {
+      busy.delete(id); changed()
+      if (again.delete(id)) void handle(id)
+    }
+  }
+
+  /** Plays the simulated scammer against the AI. Test chats only. */
+  async function practice(id: number, turns = 10, seed = id * 7 + Date.now() % 1000, gap = 0) {
+    const c = store.getConversation(db, id)
+    if (!c.simulated) throw new store.Refused('Practice only runs in test chats.')
+    if (c.status !== 'active' || c.control !== 'ai') throw new store.Refused('Turn on "Chat running" and "AI replies" first.')
+    if (!brain.ready()) throw new store.Refused(brain.note())
+    if (practising.has(id)) throw new store.Refused('A practice chat is already running.')
+    practising.add(id)
+    const s = makeSuspect(store.getCase(db, c.caseId).case.category, seed)
+    try {
+      for (let i = 0; i < turns; i++) {
+        const now = store.getDetail(db, id).conversation
+        if (now.status !== 'active' || now.control !== 'ai' || !practising.has(id) || (i > 0 && now.lastMessage?.author !== 'ai')) break
+        store.recordMessage(db, id, { author: 'suspect', text: s.next(turnsOf(db, id)), delivery: 'received' }); changed()
+        await handle(id)
+        await new Promise(r => setTimeout(r, gap))
+      }
+    } finally { practising.delete(id); changed() }
+  }
+  return { handle, practice, stopPractice: (id: number) => practising.delete(id), state: (id: number) => ({ writing: busy.has(id), practising: practising.has(id) }) }
+}
+export type Agents = ReturnType<typeof createAgents>
+
+const TYPE_NAME: Record<FraudCategory, string> = { investment: 'an investment scam', employment: 'a job scam', task: 'a paid-task scam', ecommerce: 'a fake shop', customer_care: 'a fake support desk', loan: 'a loan scam', other: 'no clear kind of fraud' }
+/** Built from saved findings only, never written by the model, so it cannot say anything that is not on record. */
+export function summary(db: DB, id: number): string {
+  const d = store.getDetail(db, id), live = d.findings.filter(f => f.verification !== 'rejected')
+  const list = (...kinds: string[]) => [...new Set(live.filter(f => kinds.includes(f.kind)).map(f => f.correctedValue ?? f.value))].join(', ')
+  const type = store.modelType(db, id), names = list('name'), org = list('organisation'), pay = list('upi', 'bank', 'wallet'), reach = list('phone', 'email', 'handle', 'url'), place = list('location')
+  const s = [
+    type && type !== 'other' ? `This looks like ${TYPE_NAME[type]}.` : '',
+    names ? `They call themselves ${names}${org ? `, from ${org}` : ''}.` : org ? `They say they are from ${org}.` : '',
+    pay && `They ask for money at ${pay}.`, reach && `They can be reached at ${reach}.`, place && `They mention ${place}.`,
+    d.contradictions.length ? `They gave different answers for ${d.contradictions.map(c => c.kind).join(' and ')}.` : '',
+    [...missing(live.map(f => ({ kind: f.kind, value: f.value })), allowed(d.conversation.scope))].length ? '' : 'Everything on the list has been answered.',
+  ].filter(Boolean)
+  return s.join(' ') || 'Nothing useful has been given yet.'
+}

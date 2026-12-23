@@ -6,5 +6,5 @@
     "verbatimModuleSyntax": true, "skipLibCheck": true, "noUnusedLocals": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["server", "web/src", "shared", "vite.config.ts"]
+  "include": ["server", "training/*.ts", "web/src", "shared", "vite.config.ts"]
 }

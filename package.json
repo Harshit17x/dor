@@ -9,6 +9,9 @@
     "dev:web": "vite",
     "seed": "node server/src/seed.ts",
     "test": "node --test 'server/test/*.test.ts'",
+    "model:data": "node training/build.ts",
+    "model:train": "training/.venv/bin/python training/train.py 2130 8",
+    "model:check": "mkdir -p training/data/runs && training/.venv/bin/python training/model.py test training/data/runs/base.jsonl && training/.venv/bin/python training/model.py test training/data/runs/trained.jsonl training/adapters/dor && node training/score.ts training/data/runs/base.jsonl training/data/runs/trained.jsonl --save && node training/play.ts 2 --save",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "start": "NODE_ENV=production node server/src/index.ts"

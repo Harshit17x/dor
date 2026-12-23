@@ -13,7 +13,7 @@ finding stays tied to the exact message it came from.
 |---|---|
 | 1. Core and evidence record | Done |
 | 2. Interface | Done |
-| 3. Own model and four agents | Not started. No AI replies are sent yet |
+| 3. Own model and four agents | Agents, safety guard and practice chats built. Model in training, see [training/README.md](training/README.md) |
 | 4. Telegram and Instagram | Not started. No platform is connected |
 | 5. Shop websites | Not started |
 | 6. Reports and export | Not started |

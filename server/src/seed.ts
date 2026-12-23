@@ -141,7 +141,7 @@ if (import.meta.main) {
     renameSync(path, kept); console.log(`Existing records kept as ${kept}`)
   }
   const db = openDb(path); seed(db)
-  const v = s.verifyRecords(db), o = s.overview(db)
+  const v = s.verifyRecords(db), o = s.overview(db, { ready: false, note: '' })
   console.log(`Test data ready: ${v.messages} messages, ${o.counts.findings} findings, ${o.matches.length} suggested matches. Records intact: ${v.ok}`)
   db.close()
 }

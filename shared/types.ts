@@ -25,6 +25,8 @@ export interface Conversation {
 export interface ConversationSummary extends Conversation {
   caseRef: string; caseTitle: string; account: Account
   messageCount: number; findingCount: number; repliesUsed: number
+  /** The guard refused the AI's reply to the last message, so an investigator is needed. */
+  held: boolean
   lastMessage: { text: string; at: string; author: Author } | null
 }
 export type Author = 'suspect' | 'ai' | 'investigator'
@@ -53,6 +55,12 @@ export interface FraudSuggestion { category: FraudCategory; share: number; signa
 export interface ConversationDetail {
   conversation: ConversationSummary; messages: Message[]; findings: Finding[]
   signals: Signal[]; suggestions: FraudSuggestion[]; contradictions: Contradiction[]; matches: Match[]
+  ai: AiState
+}
+/** What the agents are doing in one chat, and what they last concluded. */
+export interface AiState {
+  writing: boolean; practising: boolean; held: string[]; problem: string | null
+  type: FraudCategory | null; summary: string | null
 }
 export interface Connection {
   platform: Platform; name: string; status: 'connected' | 'restricted' | 'pending' | 'error'
