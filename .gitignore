@@ -1,0 +1,14 @@
+node_modules/
+dist/
+data/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.venv/
+training/models/
+training/adapters/
+training/data/*.jsonl
+exports/
+.claude/

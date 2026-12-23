@@ -1,0 +1,74 @@
+import { DatabaseSync } from 'node:sqlite'
+import { createHash } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+
+export type DB = DatabaseSync
+
+export const GENESIS = '0'.repeat(64)
+
+/** Hash of a record: each field is length-delimited by JSON, so no two records can collide by joining. */
+export function chainHash(prev: string, fields: unknown[]): string {
+  return createHash('sha256').update(JSON.stringify([prev, ...fields])).digest('hex')
+}
+
+export function openDb(path: string): DB {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
+  const db = new DatabaseSync(path)
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE IF NOT EXISTS cases (
+      id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE, title TEXT NOT NULL, category TEXT NOT NULL,
+      background TEXT NOT NULL DEFAULT '', prior_refs TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL, is_test INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS accounts (
+      id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES cases(id),
+      platform TEXT NOT NULL, handle TEXT NOT NULL, display_name TEXT NOT NULL DEFAULT '',
+      UNIQUE (case_id, platform, handle));
+    CREATE TABLE IF NOT EXISTS conversations (
+      id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES cases(id),
+      account_id INTEGER NOT NULL REFERENCES accounts(id), status TEXT NOT NULL,
+      control TEXT NOT NULL DEFAULT 'ai', scope TEXT NOT NULL, simulated INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+      seq INTEGER NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, platform_message_id TEXT,
+      sent_at TEXT NOT NULL, delivery TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL,
+      UNIQUE (conversation_id, seq), UNIQUE (conversation_id, platform_message_id));
+    CREATE TABLE IF NOT EXISTS findings (
+      id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+      message_id INTEGER NOT NULL REFERENCES messages(id), kind TEXT NOT NULL, value TEXT NOT NULL,
+      normalized TEXT NOT NULL, start INTEGER NOT NULL, "end" INTEGER NOT NULL, basis TEXT NOT NULL,
+      method TEXT NOT NULL, verification TEXT NOT NULL DEFAULT 'pending', corrected_value TEXT, note TEXT);
+    CREATE INDEX IF NOT EXISTS findings_norm ON findings (kind, normalized);
+    CREATE TABLE IF NOT EXISTS signals (
+      id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id),
+      message_id INTEGER NOT NULL REFERENCES messages(id), category TEXT NOT NULL, label TEXT NOT NULL,
+      start INTEGER NOT NULL, "end" INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS matches (
+      id INTEGER PRIMARY KEY, kind TEXT NOT NULL, value TEXT NOT NULL, strength TEXT NOT NULL,
+      reason TEXT NOT NULL, finding_a INTEGER NOT NULL REFERENCES findings(id),
+      finding_b INTEGER NOT NULL REFERENCES findings(id), conversation_a INTEGER NOT NULL,
+      conversation_b INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', note TEXT,
+      UNIQUE (conversation_a, conversation_b, kind, value));
+    CREATE TABLE IF NOT EXISTS audit (
+      id INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL,
+      target TEXT NOT NULL, detail TEXT NOT NULL, prev_hash TEXT NOT NULL, hash TEXT NOT NULL);
+
+    CREATE TRIGGER IF NOT EXISTS messages_no_update BEFORE UPDATE ON messages
+      BEGIN SELECT RAISE(ABORT, 'original messages cannot be changed'); END;
+    CREATE TRIGGER IF NOT EXISTS messages_no_delete BEFORE DELETE ON messages
+      BEGIN SELECT RAISE(ABORT, 'original messages cannot be deleted'); END;
+    CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit
+      BEGIN SELECT RAISE(ABORT, 'audit entries cannot be changed'); END;
+    CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit
+      BEGIN SELECT RAISE(ABORT, 'audit entries cannot be deleted'); END;
+  `)
+  return db
+}
+
+export function tx<T>(db: DB, fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE')
+  try { const r = fn(); db.exec('COMMIT'); return r } catch (e) { db.exec('ROLLBACK'); throw e }
+}

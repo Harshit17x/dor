@@ -1,0 +1,52 @@
+# Build plan
+
+Each phase ends with something that runs, passing tests and a local commit.
+
+## Decisions
+
+| Topic | Choice | Reason |
+|---|---|---|
+| Interface | Evidence Thread | Drawn lines from quoted words to findings make rule 1 visible |
+| AI | Our own fine-tuned local model | Case data never leaves the machine (D9) |
+| Live platforms | Telegram and Instagram | Chosen by the project owner |
+| Server | Node, TypeScript, Hono, SQLite | One process can hold connectors, agents and the browser |
+| Web | React, Vite, plain CSS tokens | Full control of the look; no template |
+| Live updates | Server-sent events | Simple and one-directional |
+
+## Phase 1: Core and evidence record
+Cases, accounts, approved scope, conversations. Append-only messages and audit log, each chained
+by SHA-256. Rule-based extraction with exact text positions, matching, fraud signals.
+**Done when** tests prove tampering is detected and a shared UPI ID links two conversations.
+
+## Phase 2: Interface
+Overview, conversation with evidence threads, cases, matches, account profile, connections, audit.
+Light and dark themes with an animated change. Test data is labelled as test data everywhere.
+**Done when** every control works against the real server in both themes.
+
+## Phase 3: Our own model and the four agents
+1. Build a training set: English, Hindi and Hinglish, six fraud types, four tasks (reply and next
+   action, soft extraction, fraud type, summary). Hold out entire scenarios for testing.
+2. Measure the untrained base model first, so improvement is provable.
+3. QLoRA fine-tune with MLX, batch size 1, checkpointing on. Start at 0.8B, go to 2B if memory allows.
+4. Conversation, extraction, correlation and reporting agents, passing results through a shared log.
+5. Scope guard: blocks OTP, password and payment requests, unapproved accounts, over-limit sending.
+6. A simulated suspect that goes off script, for repeatable testing.
+**Done when** the trained model beats the base on held-out scenarios and the guard passes every
+blocked-request test. If it does not beat it, the report says so.
+
+## Phase 4: Live platforms
+One connector contract. Telegram (Bot API) and Instagram (Instagram Login) working end to end;
+Messenger, WhatsApp and X written and shown with their true status.
+**Needs from the owner:** a Telegram bot token; an Instagram professional account and Meta app.
+**Done when** both have received a real message, replied and recorded it.
+
+## Phase 5: Shop websites
+Two test shops built differently (chat widget; enquiry form). A browser agent works from page roles
+and meaning rather than fixed selectors, records each step, and stops at a CAPTCHA or login.
+**Done when** the same agent completes both, and still works after a layout change.
+
+## Phase 6: Reports and export
+PDF report, CSV and XLSX, original record kept apart from AI output, SHA-256 for every file.
+
+## Phase 7: Security and submission
+Sign-in and roles, encrypted credentials, external-data switch, Docker, and the nine items of section F.

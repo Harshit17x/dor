@@ -1,0 +1,35 @@
+{
+  "name": "dor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Investigator-controlled AI honeypot that ties every finding to its source message.",
+  "scripts": {
+    "dev:server": "node --watch server/src/index.ts",
+    "dev:web": "vite",
+    "seed": "node server/src/seed.ts",
+    "test": "node --test 'server/test/*.test.ts'",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "start": "NODE_ENV=production node server/src/index.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/martian-mono": "^5.3.1",
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
