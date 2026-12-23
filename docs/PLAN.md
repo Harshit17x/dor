@@ -20,7 +20,7 @@ by SHA-256. Rule-based extraction with exact text positions, matching, fraud sig
 
 ## Phase 2: Interface (done)
 Main page, Dor's summary, chat with its details beside it, cases, matches, account profile, connections, audit.
-Rebuilt on 23 December 2026 as one window, after the layout of dusk.bot. All characters, the logo and the dotted artwork are drawn in code. Platform logo shapes come from Simple Icons (CC0).
+Rebuilt on 23 December 2026 as one window, after the layout of dusk.bot. All characters, the logo, the dotted artwork and the light burst are drawn in code. Platform logo shapes come from Simple Icons (CC0).
 The look follows references chosen by the project owner: black, phosphor green and dotted artwork, with the orange logo and pastel tiles that tell kinds of detail and fraud apart. It is set at the top of `web/src/styles.css`; the logo and artwork carry their own copies. The logo is a kite-shaped shield with the letter ड from डोर, whose outline comes from Anek Devanagari (SIL Open Font License).
 The site and app are in Hinglish with Hindi headings. Chat summaries, held-reply reasons and error messages stay in English.
 Light and dark themes with an animated change. Test data is labelled as test data everywhere.

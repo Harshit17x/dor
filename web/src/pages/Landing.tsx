@@ -1,4 +1,5 @@
-import { Code, Dust, Eye, Hands } from '../Art.tsx'
+import { Code, Dust, Eye } from '../Art.tsx'
+import { Burst } from '../Burst.tsx'
 import { Guard } from '../Guard.tsx'
 import { Mark, Mask } from '../Cast.tsx'
 import { Demo } from '../Demo.tsx'
@@ -41,7 +42,7 @@ export function Landing() {
 
         <section className="ready" id="ready"><h2>Aaj kya ready hai.</h2><div><div><h3>Chal raha hai, test data ke saath</h3><ul>{NOW.map(x => <li key={x}><Icon name="check" size={20} />{x}</li>)}</ul></div><div className="next"><h3>Aage ban raha hai</h3><ul>{NEXT.map(x => <li key={x}><i />{x}</li>)}</ul></div></div></section>
 
-        <section className="stage end"><Hands /><div className="end-text"><h2 lang="hi">ठग बोलेगा, सबूत बनेगा।</h2><Link to="/dashboard" className="btn primary big">Dor kholein</Link></div></section>
+        <section className="stage end"><Burst /><div className="end-text"><h2 lang="hi">ठग बोलेगा, सबूत बनेगा।</h2><Link to="/dashboard" className="btn primary big">Dor kholein</Link></div></section>
       </main>
       <footer className="foot"><span>Dor (<span lang="hi">डोर</span>) wo dhaaga hai jo patang ko sambhalta hai.</span><span>Saare accounts aur numbers banaye hue hain.</span></footer>
     </div>

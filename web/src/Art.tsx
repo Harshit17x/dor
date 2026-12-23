@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Mark } from './Cast.tsx'
 import { still } from './motion.ts'
 /** The dotted artwork on the main page. Every dot is worked out here: no picture files are used. */
-const LIME = '#B6F25C', WHITE = '#F4F5EF'
+const LIME = '#B6F25C'
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number, now: number, at: { x: number; y: number } | null) => void
 /** A canvas that fits its box, and only draws while it is on the screen. */
 function useCanvas(make: () => Draw, fps: number) {
@@ -59,40 +59,6 @@ export function Eye() {
     }
   }, 30)
   return <div className="eye" aria-hidden="true"><canvas ref={ref} /><span ref={kite}><Mark size={76} /></span></div>
-}
-
-// Each hand is a set of rounded bones: x, y and thickness at both ends, then how near it is to us.
-type Bone = [number, number, number, number, number, number, number]
-const finger = (z: number, ...p: [number, number, number][]): Bone[] => p.slice(1).map((q, i) => [...p[i], ...q, z] as Bone)
-const GIVES = [...finger(0, [-1.4, .3, .25], [-.2, .4, .19], [.56, .4, .125], [.95, .42, .14]), ...finger(0, [.6, .46, .12], [.95, .53, .115]), ...finger(.02, [.98, .37, .075], [1.25, .36, .056], [1.42, .42, .048], [1.57, .47, .036]), ...finger(.0, [1, .45, .07], [1.23, .52, .054], [1.33, .64, .046], [1.36, .75, .035]), ...finger(-.02, [.96, .52, .066], [1.12, .63, .05], [1.17, .75, .043], [1.15, .85, .033]), ...finger(-.04, [.88, .57, .058], [.97, .69, .044], [.99, .79, .037], [.96, .87, .03]), ...finger(.09, [.66, .46, .085], [.93, .56, .058], [1.15, .585, .042])]
-const TAKES = [...finger(0, [-1.4, .74, .25], [-.2, .66, .19], [.55, .58, .125], [.95, .5, .135]), ...finger(0, [.6, .6, .11], [.95, .59, .11]), ...finger(.02, [.98, .45, .072], [1.26, .43, .055], [1.43, .44, .046], [1.58, .47, .035]), ...finger(.03, [1, .52, .068], [1.25, .57, .054], [1.38, .64, .045], [1.41, .74, .034]), ...finger(.02, [.96, .58, .064], [1.16, .68, .05], [1.25, .77, .042], [1.24, .87, .032]), ...finger(0, [.9, .63, .055], [1.04, .76, .043], [1.09, .85, .036], [1.05, .93, .029]), ...finger(.05, [.66, .5, .085], [.88, .33, .058], [1.05, .27, .04])]
-function height(bones: Bone[], x: number, y: number) {
-  let h = -1
-  for (const [ax, ay, ar, bx, by, br, z] of bones) {
-    const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)), r = ar + (br - ar) * t, d = (x - ax - dx * t) ** 2 + (y - ay - dy * t) ** 2
-    if (d < r * r) { const v = z + Math.sqrt(r * r - d), k = clamp(.5 + (h - v) / .05); h = h < 0 ? v : v + (h - v) * k + .025 * k * (1 - k) }
-  }
-  return h
-}
-/** Light on a hand at a point, or 0 outside it. */
-function light(bones: Bone[], x: number, y: number) {
-  const h = height(bones, x, y); if (h < 0) return 0
-  const e = .012, r = height(bones, x + e, y), d = height(bones, x, y + e), nx = -((r < 0 ? h - .05 : r) - h) / e, ny = -((d < 0 ? h - .05 : d) - h) / e, n = Math.hypot(nx, ny, 1)
-  return clamp(.1 + .95 * Math.max(0, (nx * -.3 + ny * -.72 + .62) / n)) * step(-1.3, .1, x)
-}
-/** A hand gives, a hand takes, and what passes between them is kept as evidence. */
-export function Hands() {
-  const ref = useCanvas(() => {
-    let dots: [number, number, number][][] = [[], []], was = 0
-    return (g, w, h, now) => {
-      const u = Math.min(330, w * .31), cell = w < 600 ? 3.500 : 5.500, gap = Math.min(78, w * .13)
-      if (w !== was) { was = w; dots = [GIVES, TAKES].map(b => { const out: [number, number, number][] = []; let row = 0; for (let y = -.1 * u; y < 1.1 * u; y += cell * .87, row++) for (let x = 1.65 * u; x > gap - w / 2 + 1.6 * u - 40; x -= cell) { const px = x + (row % 2) * cell / 2, v = light(b, px / u, y / u); if (v > .04) out.push([px - 1.580 * u, y - .47 * u, Math.sqrt(v) * cell * .52]) } return out }) }
-      const sway = still() ? 0 : Math.sin(now / 1900) * 7
-      g.clearRect(0, 0, w, h)
-      dots.forEach((list, k) => { g.fillStyle = k ? LIME : WHITE; g.beginPath(); for (const [x, y, r] of list) { const X = k ? w / 2 + gap - x + sway : w / 2 - gap + x - sway, Y = h / 2 + y + (k ? -sway : sway) * .5; g.moveTo(X + r, Y); g.arc(X, Y, r, 0, 7) } g.fill() })
-    }
-  }, 30)
-  return <div className="hands" aria-hidden="true"><div className="exe"><b>SABOOT.EXE<i /><i /><i /></b><Mark size={92} /></div><canvas ref={ref} /></div>
 }
 
 // The same made-up test details the app shows, as if Dor were writing them down.
