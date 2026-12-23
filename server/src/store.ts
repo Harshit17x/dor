@@ -1,8 +1,9 @@
 import type {
   Account, AiState, AccountProfile, AuditEntry, Author, Case, CaseSummary, Contradiction, Conversation,
   ConversationDetail, ConversationSummary, Finding, FindingKind, FraudCategory, FraudSuggestion,
-  Match, MatchSide, Message, Overview, Platform, Scope, Signal, Verification,
+  Match, MatchSide, Message, Overview, Platform, Scope, Signal, Verification, WebStep,
 } from '../../shared/types.ts'
+import { isTestShop } from './shops.ts'
 import { chainHash, GENESIS, tx, type DB } from './db.ts'
 import { detectSignals, extract, normalizePhone, normalizeUrl } from './extract.ts'
 import { connections } from './connections.ts'
@@ -57,6 +58,8 @@ export interface NewCase {
   ref: string; title: string; category: FraudCategory; background?: string; priorRefs?: string
   accounts: { platform: Platform; handle: string; displayName?: string }[]; scope: Scope; isTest?: boolean; createdAt?: string
 }
+/** Kept without the usual beginning and the last slash, so it reads like a name. An address that insists on plain http keeps it. */
+const shortAddress = (h: string) => h.trim().replace(isTestShop(h.trim()) ? /^https?:\/\// : /^https:\/\//, '').replace(/\/$/, '')
 export function createCase(db: DB, input: NewCase, actor: string): number {
   if (!input.ref?.trim() || !input.title?.trim()) throw new Refused('A case needs a reference and a title.', 400)
   if (!input.accounts?.length || input.accounts.some(a => !a.handle?.trim())) throw new Refused('Add at least one account to engage.', 400)
@@ -68,9 +71,9 @@ export function createCase(db: DB, input: NewCase, actor: string): number {
       input.ref.trim(), input.title.trim(), input.category, input.background ?? '', input.priorRefs ?? '', at, input.isTest ? 1 : 0).lastInsertRowid)
     audit(db, actor, 'case.created', input.ref.trim(), { accounts: input.accounts.length }, at)
     for (const a of input.accounts) {
-      const acc = Number(run(db, 'INSERT INTO accounts (case_id,platform,handle,display_name) VALUES (?,?,?,?)', id, a.platform, a.handle.trim(), a.displayName ?? '').lastInsertRowid)
+      const acc = Number(run(db, 'INSERT INTO accounts (case_id,platform,handle,display_name) VALUES (?,?,?,?)', id, a.platform, a.platform === 'web' ? shortAddress(a.handle) : a.handle.trim(), a.displayName ?? '').lastInsertRowid)
       run(db, 'INSERT INTO conversations (case_id,account_id,status,scope,simulated,created_at) VALUES (?,?,?,?,?,?)',
-        id, acc, 'awaiting_approval', JSON.stringify(input.scope), input.isTest ? 1 : 0, at)
+        id, acc, 'awaiting_approval', JSON.stringify(input.scope), input.isTest && !(a.platform === 'web' && isTestShop(a.handle)) ? 1 : 0, at) // Our own test shops are really visited, even in a test case.
     }
     return id
   })
@@ -158,6 +161,22 @@ export function provenLive(db: DB, platform: Platform): boolean {
     WHERE a.platform = ? AND c.simulated = 0 AND m.delivery IN ('received', 'sent')`, platform)!.n
   return n === 2
 }
+
+// ---------- websites ----------
+export function openWebsite(db: DB, conversationId: number, address: string) { run(db, 'UPDATE accounts SET platform_user_id = ? WHERE id = (SELECT account_id FROM conversations WHERE id = ?)', address, conversationId) }
+export const websiteOf = (db: DB, conversationId: number): string | null => one(db, "SELECT handle FROM accounts WHERE platform = 'web' AND id = (SELECT account_id FROM conversations WHERE id = ?)", conversationId)?.handle ?? null
+/** Every step the browser takes is kept, with a picture where there is one. The log holds the picture's fingerprint. */
+export function webStep(db: DB, conversationId: number, action: WebStep['action'], url: string, detail: string, photo: string | null = null) {
+  const at = new Date().toISOString()
+  tx(db, () => {
+    const id = Number(run(db, 'INSERT INTO web_steps (conversation_id,at,action,url,detail,photo) VALUES (?,?,?,?,?,?)', conversationId, at, action, url, detail, photo).lastInsertRowid)
+    audit(db, 'browser', `website.${action}`, `conversation ${conversationId}`, { step: id, url, detail, ...(photo ? { photoSha256: photo } : {}) }, at)
+  })
+}
+export const webSteps = (db: DB, conversationId: number): WebStep[] => all(db, 'SELECT * FROM web_steps WHERE conversation_id = ? ORDER BY id', conversationId).map(r => ({ id: r.id, at: r.at, action: r.action, url: r.url, detail: r.detail, photo: r.photo }))
+/** Text the agent copied from a web page, as opposed to something a person wrote in the chat. */
+export const PAGE_NOTE = '[Web page: '
+export const fromPage = (text: string) => text.startsWith(PAGE_NOTE)
 
 // ---------- messages ----------
 export interface NewMessage { author: Author; text: string; delivery: Message['delivery']; platformMessageId?: string; sentAt?: string }
@@ -354,7 +373,8 @@ export function getDetail(db: DB, id: number): ConversationDetail {
     conversation: summaries(db, 'WHERE c.id = ?', id)[0],
     messages: all(db, 'SELECT * FROM messages WHERE conversation_id = ? ORDER BY seq', id).map(toMessage),
     findings, signals, suggestions: suggest(signals), contradictions: contradictions(findings), matches: listMatches(db, id),
-    ai: { writing: false, practising: false, blocked: null, ...aiState(db, id) },
+    web: webSteps(db, id),
+    ai: { writing: false, practising: false, browsing: false, blocked: null, ...aiState(db, id) },
   }
 }
 export function getAccount(db: DB, id: number): AccountProfile {

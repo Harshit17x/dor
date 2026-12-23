@@ -5,9 +5,11 @@ import * as store from './store.ts'
 
 export interface Connector {
   platform: Platform; windowHours: number; maxBytes: number
+  /** Why this one chat cannot be written to at the moment, for example because its website is closed. */
+  shut?(conversationId: number): string | null
   live(): boolean; status(): { username: string; problem: string }
   /** Sends once and returns the platform's message id. */
-  send(userId: string, text: string): Promise<string>
+  send(userId: string, text: string, conversationId: number): Promise<string>
 }
 export type Connectors = Map<Platform, Connector>
 
@@ -17,7 +19,8 @@ export function platformBlock(db: DB, id: number, connectors: Connectors, now = 
   if (c.simulated) return null
   const a = store.liveAccount(db, id), con = connectors.get(a.platform)
   if (!con?.live()) return 'This platform is not connected yet.'
-  if (!a.userId || !a.lastReceived) return 'They must send the first message.'
+  const shut = con.shut?.(id); if (shut) return shut
+  if (!a.userId || !a.lastReceived) return a.platform === 'web' ? 'The website has not been read yet.' : 'They must send the first message.'
   if (now - Date.parse(a.lastReceived) > con.windowHours * 3600_000) return `The platform allows replies for ${con.windowHours} hours after their last message. That time has passed.`
   return null
 }
@@ -30,7 +33,7 @@ export async function deliver(db: DB, id: number, author: Exclude<Author, 'suspe
   if (Buffer.byteLength(text) > con.maxBytes) throw new store.Refused('The message is too long for this platform.', 400)
   store.audit(db, author, 'message.attempted', `conversation ${id}`, {}) // Kept even if the computer stops halfway.
   let mid: string
-  try { mid = await con.send(a.userId!, text) } catch (e) {
+  try { mid = await con.send(a.userId!, text, id) } catch (e) {
     // It may have arrived even so, for example after a timeout. It is never sent twice.
     store.recordMessage(db, id, { author, text, delivery: 'failed' })
     throw new store.Refused(`The platform did not confirm this message. ${(e as Error).message}`)

@@ -7,6 +7,8 @@ import * as store from './store.ts'
 import { createAgents } from './ai/agents.ts'
 import type { Brain } from './ai/local.ts'
 import { deliver, platformBlock, type Connectors } from './deliver.ts'
+import type { Websites } from './web.ts'
+import { readFile } from 'node:fs/promises'
 
 const NO_BRAIN: Brain = { ready: () => false, note: () => 'The AI model is switched off, so it is not replying.', ask: async () => { throw new Error('No model.') }, close: () => {} }
 
@@ -50,12 +52,15 @@ function readCase(b: Body): store.NewCase {
   }
 }
 
-export function createApp(db: DB, brain: Brain = NO_BRAIN, live: Connectors = new Map()) {
+export function createApp(db: DB, brain: Brain = NO_BRAIN, live: Connectors = new Map(), more: { web?: (heard: (id: number) => void, changed: () => void) => Websites; photos?: string } = {}) {
   const app = new Hono()
   const bus = new EventEmitter().setMaxListeners(0)
   const changed = () => bus.emit('change')
   const agents = createAgents(db, brain, changed, live)
-  const detail = (n: number) => { const d = store.getDetail(db, n); return { ...d, ai: { ...d.ai, ...agents.state(n), blocked: platformBlock(db, n, live) } } }
+  const web = more.web?.(n => { changed(); void agents.handle(n) }, changed)
+  if (web) live.set('web', web.connector)
+  const visit = (n: number) => { void web?.visit(n).catch(e => { if (!(e instanceof store.Refused)) console.error(e) }) }
+  const detail = (n: number) => { const d = store.getDetail(db, n); return { ...d, ai: { ...d.ai, ...agents.state(n), browsing: web?.busy(n) ?? false, blocked: platformBlock(db, n, live) } } }
   const id = (c: Context) => {
     const n = Number(c.req.param('id'))
     if (!Number.isInteger(n)) throw new store.Refused('Bad id.', 400)
@@ -84,7 +89,10 @@ export function createApp(db: DB, brain: Brain = NO_BRAIN, live: Connectors = ne
   app.get('/api/conversations/:id', c => c.json(detail(id(c))))
   app.post('/api/conversations/:id/control', async c => {
     const b = await body(c), action = oneOf<store.Control>(b, 'action', ['approve', 'pause', 'resume', 'takeover', 'release', 'stop'])
-    store.control(db, id(c), action, ACTOR, undefined, b.consent === true); changed()
+    const n = id(c)
+    store.control(db, n, action, ACTOR, undefined, b.consent === true); changed()
+    // Approving a website chat is the permission to open that website, and pausing it closes the browser at once.
+    if (store.websiteOf(db, n) && !store.getConversation(db, n).simulated) { if (action === 'approve' || action === 'resume') visit(n); else if (action === 'pause' || action === 'stop') web?.close(n, 'The chat is not running.') }
     return c.json(detail(id(c)))
   })
   app.post('/api/conversations/:id/scope', async c => {
@@ -106,6 +114,19 @@ export function createApp(db: DB, brain: Brain = NO_BRAIN, live: Connectors = ne
     if (b.as === 'suspect') void agents.handle(conv.id)
     changed()
     return c.json(detail(conv.id), 201)
+  })
+  app.post('/api/conversations/:id/visit', async c => {
+    const n = id(c); await body(c)
+    if (!web) throw new store.Refused('Website checks are switched off.')
+    // Fails at once if the website may not be opened; otherwise it carries on after this request ends.
+    const running = web.visit(n); await Promise.race([running, new Promise(r => setTimeout(r, 30))]); running.catch(e => { if (!(e instanceof store.Refused)) console.error(e) })
+    return c.json(detail(n))
+  })
+  app.get('/api/photos/:sha', async c => {
+    const sha = c.req.param('sha')
+    if (!more.photos || !/^[0-9a-f]{64}$/.test(sha)) throw new store.Refused('Not found.', 404)
+    const file = await readFile(`${more.photos}/${sha}.jpg`).catch(() => { throw new store.Refused('Not found.', 404) })
+    return c.body(new Uint8Array(file), 200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' })
   })
   app.post('/api/conversations/:id/practice', async c => {
     const n = id(c), b = await body(c)
@@ -145,5 +166,5 @@ export function createApp(db: DB, brain: Brain = NO_BRAIN, live: Connectors = ne
     while (!s.aborted) { await s.sleep(20000); if (!s.aborted) await s.writeSSE({ event: 'ping', data: '1' }) }
   }))
   app.all('/api/*', c => c.json({ error: 'Not found.' }, 404))
-  return Object.assign(app, { received: (n: number) => { changed(); void agents.handle(n) }, changed })
+  return Object.assign(app, { received: (n: number) => { changed(); void agents.handle(n) }, changed, end: () => web?.end() })
 }

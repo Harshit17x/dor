@@ -2,6 +2,7 @@
 // range Ofcom reserves for fiction, websites use .example, and UPI IDs use providers that do not exist.
 import { existsSync, renameSync } from 'node:fs'
 import { openDb, type DB } from './db.ts'
+import { SHOPS } from './shops.ts'
 import * as s from './store.ts'
 import type { FraudCategory, Platform } from '../../shared/types.ts'
 
@@ -61,7 +62,8 @@ const CASES: Seed[] = [
         '< If the UPI does not work, is there another way?',
         '> Then use rk.trade@testupi, that is our second account. Jaldi karo, sale ends tonight.',
       ] },
-      { platform: 'web', handle: 'stepkart.example', name: 'StepKart website chat' },
+      { platform: 'web', handle: `${SHOPS}/stepkart/`, name: 'StepKart website' },
+      { platform: 'web', handle: `${SHOPS}/trendyhaat/`, name: 'Trendy Haat website' },
     ],
   },
   {

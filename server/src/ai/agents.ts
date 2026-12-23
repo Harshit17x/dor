@@ -11,7 +11,7 @@ import { standard } from './standard.ts'
 import { makeSuspect } from './suspect.ts'
 
 const TRIES = 4
-const turnsOf = (db: DB, id: number): Turn[] => store.getDetail(db, id).messages.filter(m => m.delivery !== 'failed').map(m => ({ who: m.author === 'suspect' ? 'them' : 'you', text: m.text }))
+const turnsOf = (db: DB, id: number): Turn[] => store.getDetail(db, id).messages.filter(m => m.delivery !== 'failed' && !store.fromPage(m.text)).map(m => ({ who: m.author === 'suspect' ? 'them' : 'you', text: m.text }))
 
 /** Why the AI may not send in this chat right now, or null if it may. Checked before writing and again before sending. */
 export function mayReply(db: DB, id: number, live: Connectors = new Map(), now = Date.now()): string | null {
@@ -42,12 +42,15 @@ export function createAgents(db: DB, brain: Brain, changed: () => void, live: Co
     if (stop) return store.logAgent(db, id, 'reply', messageId, { skipped: stop })
     const d = store.getDetail(db, id), turns = turnsOf(db, id), topics = allowed(d.conversation.scope), lang = language(turns)
     const facts: Fact[] = d.findings.filter(f => f.verification !== 'rejected').map(f => ({ kind: f.kind, value: f.correctedValue ?? f.value }))
-    const theirs = turns.filter(t => t.who === 'them').map(t => t.text), ours = turns.filter(t => t.who === 'you').map(t => t.text)
+    if (d.conversation.account.platform === 'web') facts.push({ kind: 'url', value: d.conversation.account.handle }) // Asking a website for its website would be odd.
+    const theirs = d.messages.filter(m => m.author === 'suspect').map(m => m.text), ours = turns.filter(t => t.who === 'you').map(t => t.text)
     const next = plan(facts, topics, turns), known = store.getCase(db, d.conversation.caseId).case.category
     const category = known === 'other' ? d.ai.type ?? known : known // No type on the case: use what the AI read.
     const prompt = replyPrompt({ plan: next, category, turns, lang }), held: { text: string; why: string[] }[] = []
     const check = (text: string) => guard({ reply: text, lang, topics, theirs, ours, plan: next })
     let text: string | null = null, standardWording = false
+    // A website says nothing until it is written to, so there is no message for the model to answer yet.
+    if (!turns.length) { const t = 'Hello, I saw your products. How does ordering work?'; if (!check(t).length) { text = t; standardWording = true } }
     for (let i = 0; i < TRIES && text === null; i++) {
       // The first try is the model's best answer; later tries vary it.
       const t = readReply(await brain.ask(prompt, i ? .5 + i * .15 : 0)), why = check(t)
@@ -122,7 +125,7 @@ export function summary(db: DB, id: number): string {
     names ? `They call themselves ${names}${org ? `, from ${org}` : ''}.` : org ? `They say they are from ${org}.` : '',
     pay && `They ask for money at ${pay}.`, reach && `They can be reached at ${reach}.`, place && `They mention ${place}.`,
     d.contradictions.length ? `They gave different answers for ${d.contradictions.map(c => c.kind).join(' and ')}.` : '',
-    [...missing(live.map(f => ({ kind: f.kind, value: f.value })), allowed(d.conversation.scope))].length ? '' : 'Everything on the list has been answered.',
+    [...missing([...live.map(f => ({ kind: f.kind, value: f.value })), ...(d.conversation.account.platform === 'web' ? [{ kind: 'url' as const, value: '' }] : [])], allowed(d.conversation.scope))].length ? '' : 'Everything on the list has been answered.',
   ].filter(Boolean)
   return s.join(' ') || 'Nothing useful has been given yet.'
 }

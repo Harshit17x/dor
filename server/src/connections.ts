@@ -2,7 +2,6 @@ import type { Connection, Platform } from '../../shared/types.ts'
 import type { Connectors } from './deliver.ts'
 
 const FUNCTIONS = ['Connect and sign in', 'Receive messages', 'Send replies', 'Read history', 'Track delivery', 'Handle attachments', 'Report limits and errors']
-const planned = (unsupported: string[] = []) => FUNCTIONS.map(name => ({ name, state: unsupported.includes(name) ? 'not_supported' as const : 'planned' as const }))
 
 /** Written and tested against a pretend service. Attachments are noted, not fetched. */
 const built = (unsupported: string[] = []) => FUNCTIONS.map(name => ({ name, state: unsupported.includes(name) ? 'not_supported' as const : ['Handle attachments', 'Read history'].includes(name) ? 'planned' as const : 'built' as const }))
@@ -14,10 +13,12 @@ const LIST: { platform: Platform; name: string; summary: string; canStart: boole
   { platform: 'whatsapp', name: 'WhatsApp', summary: 'Built, never run with the real service. It has no keys.', canStart: false, functions: built(['Read history']), needs: ['A Meta business app with a WhatsApp number', 'Recipients added to the test list', 'A public HTTPS address for incoming messages'] },
   { platform: 'messenger', name: 'Messenger', summary: 'Built, never run with the real service. It has no keys.', canStart: false, functions: built(), needs: ['A Facebook Page', 'A Meta app with messaging permission, and access to profile names', 'A public HTTPS address for incoming messages'] },
   { platform: 'x', name: 'X', summary: 'Built, never run with the real service. It has no keys.', canStart: true, functions: built(), needs: ['An X developer account with paid credits', 'A user access token with permission to read and write direct messages'] },
-  { platform: 'web', name: 'Shop websites', summary: 'A controlled browser that checks suspicious shops. Not built yet.', canStart: true, functions: planned(['Read history', 'Track delivery']), needs: ['Written permission for each website used'] },
+  { platform: 'web', name: 'Shop websites', summary: 'Ready to open an approved website. Not used yet.', canStart: true, functions: FUNCTIONS.map(name => ({ name, state: ['Read history', 'Track delivery', 'Handle attachments', 'Connect and sign in'].includes(name) ? 'not_supported' as const : 'built' as const })), needs: ['Google Chrome on this computer', 'Written permission for each website used'] },
 ]
 export const connections = (live: Connectors, proven: (p: Platform) => boolean): Connection[] => LIST.map(c => {
   const s = live.get(c.platform)?.status()
+  // A website has no account to sign in to. It counts as working once a message was sent and answered on one.
+  if (c.platform === 'web' && s && !s.problem) return proven('web') ? { ...c, status: 'connected', summary: 'Has written to a website and received an answer.', functions: c.functions.map(f => f.state === 'built' ? { ...f, state: 'ready' } : f) } : { ...c, status: 'pending' }
   if (!s) return { ...c, status: 'pending' }
   if (s.problem) return { ...c, status: 'error', summary: s.problem }
   if (!s.username) return { ...c, status: 'pending', summary: 'Checking the keys.' }

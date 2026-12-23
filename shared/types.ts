@@ -55,11 +55,13 @@ export interface FraudSuggestion { category: FraudCategory; share: number; signa
 export interface ConversationDetail {
   conversation: ConversationSummary; messages: Message[]; findings: Finding[]
   signals: Signal[]; suggestions: FraudSuggestion[]; contradictions: Contradiction[]; matches: Match[]
-  ai: AiState
+  ai: AiState; web: WebStep[]
 }
+/** One thing the controlled browser did on an approved website. `photo` is the SHA-256 of its screenshot. */
+export interface WebStep { id: number; at: string; action: 'opened' | 'found' | 'wrote' | 'answered' | 'stopped' | 'closed'; url: string; detail: string; photo: string | null }
 /** What the agents are doing in one chat, and what they last concluded. */
 export interface AiState {
-  writing: boolean; practising: boolean; held: string[]; problem: string | null
+  writing: boolean; practising: boolean; browsing: boolean; held: string[]; problem: string | null
   type: FraudCategory | null; summary: string | null
   /** The AI said goodbye and paused the chat: it has what it needs, or asked three times. */
   finished: boolean

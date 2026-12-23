@@ -59,6 +59,13 @@ export function openDb(path: string): DB {
       id INTEGER PRIMARY KEY, at TEXT NOT NULL, conversation_id INTEGER NOT NULL REFERENCES conversations(id),
       message_id INTEGER REFERENCES messages(id), agent TEXT NOT NULL, result TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS agent_log_conversation ON agent_log (conversation_id, id);
+    CREATE TABLE IF NOT EXISTS web_steps (
+      id INTEGER PRIMARY KEY, conversation_id INTEGER NOT NULL REFERENCES conversations(id), at TEXT NOT NULL,
+      action TEXT NOT NULL, url TEXT NOT NULL, detail TEXT NOT NULL, photo TEXT);
+    CREATE TRIGGER IF NOT EXISTS web_steps_no_update BEFORE UPDATE ON web_steps
+      BEGIN SELECT RAISE(ABORT, 'website steps cannot be changed'); END;
+    CREATE TRIGGER IF NOT EXISTS web_steps_no_delete BEFORE DELETE ON web_steps
+      BEGIN SELECT RAISE(ABORT, 'website steps cannot be deleted'); END;
 
     CREATE TRIGGER IF NOT EXISTS messages_no_update BEFORE UPDATE ON messages
       BEGIN SELECT RAISE(ABORT, 'original messages cannot be changed'); END;
