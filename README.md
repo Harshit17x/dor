@@ -16,7 +16,7 @@ finding stays tied to the exact message it came from.
 | 4. Live platforms | Telegram, Instagram, WhatsApp, Messenger and X are built and tested against pretend services. **None has been used for real**: they need your keys. [Telegram](docs/TELEGRAM.md) takes about two minutes, [Instagram](docs/INSTAGRAM.md) longer |
 | 5. Shop websites | Done, on the two included test shops. [How it works](docs/WEBSITES.md) |
 | 6. Reports and export | Done: PDF, Excel, CSV and a full evidence pack. [Sample](sample/) |
-| 7. Security and submission | Sign-in, roles, encrypted keys and switches are done. The Docker files are written but have never been built |
+| 7. Security and submission | Done: sign-in, roles, encrypted keys, switches, and a Docker version tested on an Apple chip Mac |
 
 All included cases are scripted test data with invented people, accounts and identifiers.
 
@@ -66,7 +66,16 @@ npm run blind -- score
 
 ## Run it in Docker
 
-Not built or tested yet. The model needs a Mac, so it stays outside the container. Put 20 or more random characters in `.env` as `DOR_MODEL_KEY`, then:
+Tested with Docker Desktop on an Apple chip Mac. The first build downloads a few hundred MB and the finished image is about 1.5 GB.
+The model needs a Mac, so it stays outside the container. The Docker version keeps its own records, separate from `data/`.
+
+Stop `npm run dev` first, because both use port 8787. Then, once only, make the password that Dor and the model share:
+
+```bash
+echo "DOR_MODEL_KEY=$(openssl rand -hex 24)" >> .env
+```
+
+Start the model:
 
 ```bash
 npm run model:serve
@@ -78,7 +87,10 @@ In a second terminal:
 docker compose up --build
 ```
 
-Open http://127.0.0.1:8787. The first admin needs the setup code printed in that terminal.
+Open http://127.0.0.1:8787. The first admin needs the setup code printed in that terminal. `docker compose down` stops Dor and keeps the
+records. Adding `-v` deletes them for good.
+
+The two test shops work for Dor's own browser, but you cannot open them in yours: they stay inside the container.
 
 ## Check it
 

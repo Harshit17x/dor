@@ -6,7 +6,7 @@ The nine items of section F of the brief. Anything missing says so.
 This repository. Tests: `npm test`.
 
 ## 2. Installation and deployment
-[README](../README.md#run-it). Training the model: [training/README.md](../training/README.md). The Docker files have never been built.
+[README](../README.md#run-it). Training the model: [training/README.md](../training/README.md). The [Docker version](../README.md#run-it-in-docker) was built and tested on an Apple chip Mac. It has not been tried on Linux or Windows.
 
 ## 3. Platform connectors
 | Platform | State | Guide |
