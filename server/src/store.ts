@@ -131,6 +131,8 @@ const plainHandle = (p: Platform, h: string) => {
   return p === 'messenger' ? s.replace(/\s+/g, ' ') : s.replace(/^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com|t\.me|telegram\.me|x\.com|twitter\.com)\//, '').replace(/^@/, '').replace(/[/?#].*$/, '')
 }
 /** The newest approved, live chat for this sender. The first match by username ties the account to the platform's own id. */
+/** Goes up with every approval. */
+export const approvals = (db: DB): number => one(db, "SELECT MAX(id) n FROM audit WHERE action = 'conversation.approve'")?.n ?? 0
 export function findLive(db: DB, platform: Platform, by: { userId: string; handle?: string }): number | null {
   const rows = all(db, `SELECT c.id, c.account_id, a.handle, a.platform_user_id uid FROM conversations c JOIN accounts a ON a.id = c.account_id
     WHERE a.platform = ? AND c.simulated = 0 AND c.status IN ('active', 'paused') ORDER BY c.id DESC`, platform)

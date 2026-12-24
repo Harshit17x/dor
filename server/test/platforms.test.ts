@@ -70,6 +70,15 @@ test('Telegram: a rate limit is respected, other failures are not retried, and t
   for (const error_code of [401, 404]) { let n = 0; const d = telegram(b.db, 'TG-SECRET', () => {}, (async () => { n++; return Response.json({ ok: false, error_code, description: 'Not Found' }, { status: error_code }) }) as unknown as typeof fetch); d.start(); await new Promise(r => setTimeout(r, 30)); assert.deepEqual([(await d.check()).problem, n], ['The bot token is wrong or was replaced.', 2]); d.stop?.() }
 })
 
+test('Telegram: someone who wrote too early is answered as soon as their chat is approved', async () => {
+  const w = await tg(), who = { id: 88, username: 'Too_Early' }
+  await w.say({ text: 'Hello?' }, who); await w.say({ text: 'Anyone?' }, who); assert.equal(w.sent.length, 0)
+  const c = s.createCase(w.db, { ref: 'Q', title: 'Q', category: 'loan', accounts: [{ platform: 'telegram', handle: '@too_early' }], scope: { objective: 'x', maxReplies: 5, expiresAt: '2099-01-01T00:00:00Z', topics: [] }, isTest: false }, 't')
+  await w.say({ text: 'Still nobody?' }, who); assert.equal(w.sent.length, 0)
+  s.control(w.db, s.getCase(w.db, c).conversations[0].id, 'approve', 't', undefined, true); await w.say({ text: 'Need a loan?' }, who)
+  assert.deepEqual(w.sent.map(m => m.chat_id), [88])
+})
+
 const KEYS: Keys = { WHATSAPP_ACCESS_TOKEN: 'wt', WHATSAPP_PHONE_NUMBER_ID: '321', WHATSAPP_VERIFY_TOKEN: 'v', WHATSAPP_APP_SECRET: 'sh', MESSENGER_PAGE_TOKEN: 'mt', MESSENGER_PAGE_ID: '654', MESSENGER_VERIFY_TOKEN: 'v', MESSENGER_APP_SECRET: 'sh' }
 async function meta(platform: 'whatsapp' | 'messenger', handle: string) {
   const w = world(platform, handle), sent: any[] = []

@@ -12,15 +12,17 @@ export interface Arrived {
 }
 /** Saves a message if, and only if, the sender is an account an investigator listed and approved. */
 export function intake(db: DB, platform: Platform) {
-  const ignored = new Set<string>()
+  const ignored = new Map<string, number>()
   return async (m: Arrived): Promise<number | null> => {
     if (store.hasPlatformMessage(db, platform, m.mid)) return null
     let conversation = store.findLive(db, platform, { userId: m.from })
     if (!conversation) {
-      if (ignored.has(m.from)) return null
+      // Someone ignored a moment ago is looked at again once an investigator approves another chat.
+      const mark = store.approvals(db)
+      if (ignored.get(m.from) === mark) return null
       conversation = store.findLive(db, platform, { userId: m.from, handle: await m.handle() })
       // Someone not under investigation: nothing about them is kept, not even their name.
-      if (!conversation) { ignored.add(m.from); setTimeout(() => ignored.delete(m.from), 60_000).unref(); store.audit(db, 'platform', 'message.ignored', platform, { reason: 'The sender is not an approved account.' }); return null }
+      if (!conversation) { ignored.set(m.from, mark); setTimeout(() => ignored.delete(m.from), 60_000).unref(); store.audit(db, 'platform', 'message.ignored', platform, { reason: 'The sender is not an approved account.' }); return null }
     }
     const text = [m.text ?? '', ...(m.kinds ?? []).map(k => `[Sent: ${k}. Not downloaded]`)].filter(s => s.trim()).join('\n') || '[Message without text]'
     store.recordMessage(db, conversation, { author: 'suspect', text, delivery: 'received', platformMessageId: m.mid, sentAt: m.at })
