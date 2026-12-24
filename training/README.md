@@ -107,3 +107,14 @@ The trainer that comes with mlx-lm ran out of memory on this model, a known prob
 `train.py` trains the top 8 of 24 layers and replaces the slow step-by-step loop in the model's special layers with an exact
 matrix form. `check_ops.py` compares the two; they agree to about one part in a million.
 
+### Messages with several sentences
+
+The scores above use messages of one sentence. The first real Telegram chat showed that the model often finds nothing when a message has
+several, so Dor now reads each sentence separately (`sentences` in `server/src/ai/prompt.ts`). Measured on 24 December 2026 with 16
+messages, each joined from three **dev** examples:
+
+| | Whole message | Sentence by sentence |
+|---|---|---|
+| Claims found | 26 of 48 | **48 of 48** |
+| Claims correct | 26 of 28 | 48 of 54 |
+| Time for one message | 0.8 s | 1.3 s |

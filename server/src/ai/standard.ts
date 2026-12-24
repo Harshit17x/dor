@@ -17,7 +17,8 @@ const ASK: Record<Topic, L3> = {
   location: { English: ['Where are you located?', 'Which city is your work in?'], Hinglish: ['Aapka kaam kis shehar mein hai?', 'Daftar kis jagah par hai?'], Hindi: ['आपका काम किस शहर में है?', 'आपका दफ्तर कहां है?'] },
 }
 const END: L3 = { English: ['I will think about it and message you later.'], Hinglish: ['Main sochta hoon, baad mein message karunga.'], Hindi: ['मैं सोचता हूं, बाद में बात करते हैं।'] }
+const NAMES = (n: string[]): L3 => ({ English: [`Which name is right, ${n.join(' or ')}?`, `Sorry, I am confused. Are you ${n.join(' or ')}?`], Hinglish: [`Sahi naam kya hai, ${n.join(' ya ')}?`, `Main confuse ho gaya, aap ${n.join(' ya ')}?`], Hindi: [`सही नाम क्या है, ${n.join(' या ')}?`, `मैं उलझ गया, आप ${n.join(' या ')}?`] })
 export function standard(p: Plan, lang: Lang): string[] {
-  const rest = p.action === 'ask' ? ASK[p.topic!][lang] : p.action === 'end' ? END[lang] : [{ English: `Which name is right, ${p.names.join(' or ')}?`, Hinglish: `Sahi naam kya hai, ${p.names.join(' ya ')}?`, Hindi: `सही नाम क्या है, ${p.names.join(' या ')}?` }[lang]]
+  const rest = p.action === 'ask' ? ASK[p.topic!][lang] : p.action === 'end' ? END[lang] : NAMES(p.names)[lang]
   return rest.map(r => [FIRST[p.event][lang][0], r].filter(Boolean).join(' '))
 }

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { openDb } from '../src/db.ts'
 import * as s from '../src/store.ts'
 import { createApp } from '../src/app.ts'
-import { createAgents, mayReply } from '../src/ai/agents.ts'
+import { extract } from '../src/extract.ts'
+import { createAgents, mayReply, summary } from '../src/ai/agents.ts'
 import { asks, guard } from '../src/ai/guard.ts'
 import type { Brain } from '../src/ai/local.ts'
-import { allowed, language, plan, readClaims, readReply, type Prompt } from '../src/ai/prompt.ts'
+import { allowed, language, plan, readClaims, readReply, sentences, type Prompt } from '../src/ai/prompt.ts'
 import { makeSuspect } from '../src/ai/suspect.ts'
 import { standard } from '../src/ai/standard.ts'
 import type { Lang } from '../src/ai/scripts.ts'
@@ -62,7 +63,11 @@ test('the next step: refuse demands, clear up two names, never ask for what is k
   assert.equal(plan(two, ALL, t).action, 'clarify'); assert.notEqual(plan(two, ALL, [...t, you('Are you Nitin Saxena or Harish Bose?'), them('Harish')]).action, 'clarify')
   assert.notEqual(plan([name('Nitin'), name('Nitin Saxena')], ALL, t).action, 'clarify')
   for (let i = 0; i < 6; i++) assert.notEqual(plan([name('Nitin')], ALL, t).topic, 'name')
-  const q = 'Is there a number I can call?'; assert.equal(plan([], ['phone'], [them('hi'), you(q), them('no'), you(q), them('no')]).topic, 'phone'); assert.equal(plan([], ['phone'], [them('hi'), you(q), them('no'), you(q), them('no'), you(q), them('no')]).action, 'end')
+  const q = 'Is there a number I can call?'; assert.equal(plan([], ['phone'], [them('hi'), you(q), them('later'), you(q), them('later')]).topic, 'phone'); assert.equal(plan([], ['phone'], [them('hi'), you(q), them('later'), you(q), them('later'), you(q), them('later')]).action, 'end')
+  // From the first real Telegram chat: after a plain "no", the same thing is not asked again.
+  const w = 'Is there a website I can look at?'
+  for (const no of ['no', 'No sir', 'nahi', "we don't have any website", 'koi website nahi hai', 'नहीं']) assert.equal(plan([], ['website'], [them('hi'), you(w), them(no)]).action, 'end', no)
+  for (const other of ['No, first pay the fee', 'no problem, wait', 'not now', 'why?']) assert.equal(plan([], ['website'], [them('hi'), you(w), them(other)]).topic, 'website', other)
 })
 test('clumsy wording falls back to a fixed sentence, and every fixed sentence passes the guard', async () => {
   const c = chat(); c.say('Please join our group today'); await createAgents(c.db, fake(['Okay.']), () => {}).handle(c.id)
@@ -74,6 +79,37 @@ test('a role or a thing is not taken for a name or a place', () => {
   const read = (out: string, text: string) => readClaims(out, text).map(c => c.value)
   assert.deepEqual(read('name: Meri manager', 'Meri manager se poochh lo'), []); assert.deepEqual(read('name: बड़े बाबू', 'बड़े बाबू से बात'), []); assert.deepEqual(read('location: सिम', 'सिम चालू'), []); assert.deepEqual(read('organisation: agent', 'I am the agent'), [])
   assert.deepEqual(read('organisation: National Bank', 'I am from National Bank'), ['National Bank'])
+})
+test('a place typed quickly is found, and ordinary words are not taken for one', () => {
+  const place = (t: string) => extract(t).filter(e => e.kind === 'location').map(e => t.slice(e.start, e.end))
+  for (const [t, v] of [['i am livinig in usa', 'usa'], ['usa', 'usa'], ['from mumbai', 'mumbai'], ['I live in New York', 'New York'], ['we are based in navi mumbai sir', 'navi mumbai'], ['I am living in jaipur since 2 years', 'jaipur']]) assert.deepEqual(place(t), [v], t)
+  for (const t of ['i live in a small house', 'i am working in it sector', 'no', 'why ask', 'i am in meeting now', 'Transfer from USA takes 2 days']) assert.deepEqual(place(t), [], t)
+})
+test('a long message is read one sentence at a time, and each detail points at the right words', async () => {
+  assert.deepEqual(sentences('Hi. I am Mr. Rao from QuickRupee.\nPay Rs. 500 at pay.example.com today! ठीक है। ok?').map(p => p.text), ['Hi.', 'I am Mr. Rao from QuickRupee.', 'Pay Rs. 500 at pay.example.com today!', 'ठीक है।', 'ok?'])
+  const c = chat(), text = 'Main bol raha hoon. Mera boss Pune se hai. sab theek hai Rahul here.', asked: string[] = []; c.say(text)
+  const brain: Brain = { ready: () => true, note: () => '', close() {}, ask: async p => { if (!p.user.startsWith('Message: ')) return 'none'; asked.push(p.user); return p.user.includes('Rahul') ? 'name: Rahul' : 'none' } }
+  await createAgents(c.db, brain, () => {}).handle(c.id); assert.equal(asked.length, 3)
+  const f = s.getDetail(c.db, c.id).findings.find(f => f.value === 'Rahul')!; assert.equal(text.slice(f.start, f.end), 'Rahul')
+  assert.deepEqual(extract('Hello sir, I am Karan from FastGain Pune.').map(e => e.kind + ' ' + e.value), ['name Karan', 'organisation FastGain']); assert.deepEqual(extract('I am Karan from Rampur.').map(e => e.kind), ['name'])
+  assert.deepEqual(guard({ reply: 'What do I need to do to get the job?', lang: 'English', topics: ALL, theirs: ['Invest 2000 and double it'], ours: [] }), ['talks about something they never offered'])
+})
+test('a chat never falls silent over wording, and a crashed model is asked once more', async () => {
+  // From the first real chat: the model wrote "Sonu" for "sonu", and the fixed sentence had been used before.
+  const names = { event: 'answer' as const, action: 'clarify' as const, topic: 'name' as const, names: ['Amit Verma', 'sonu'] }
+  assert.deepEqual(check('Are you Amit Verma or Sonu?', 'English', { plan: names }), [])
+  const c = chat({ maxReplies: 20 }), bad = createAgents(c.db, fake(['Okay.']), () => {})
+  for (const t of ['Hello, my name is Karan Rao', 'My name is Amit Verma', 'My name is Sonu Lal', 'My name is Ravi Jain', 'yes tell me']) { c.say(t); await bad.handle(c.id) }
+  assert.equal(c.ours().length, 5); assert.equal(new Set(c.ours()).size, 5)
+  const d = chat(); d.say('Please join our group today'); let n = 0
+  await createAgents(d.db, { ...fake([]), ask: async p => { if (n++ === 0) throw new Error('The AI model stopped.'); return p.system.startsWith('You write') ? 'Okay. How does it work?' : 'none' } }, () => {}).handle(d.id)
+  assert.deepEqual(d.ours(), ['Okay. How does it work?'])
+})
+test('a claim keeps the spelling of the message, and the summary names nobody twice', async () => {
+  assert.deepEqual(readClaims('name: Sonu', 'sonu').map(c => c.value), ['sonu'])
+  const c = chat(); for (const n of ['My name is Amit Verma', 'amit verma']) { const m = c.say(n); void m }
+  const id = s.getDetail(c.db, c.id).messages.at(-1)!.id; s.addClaims(c.db, c.id, id, [{ kind: 'name', value: 'amit verma', start: 0, end: 10 }])
+  assert.match(summary(c.db, c.id), /They call themselves Amit Verma\./)
 })
 test('a claim the model invents is dropped', () => {
   assert.deepEqual(readClaims('name: Ravi Kumar\nlocation: Pune', 'I am in Pune').map(c => c.value), ['Pune'])

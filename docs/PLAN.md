@@ -41,10 +41,10 @@ blocked-request test. If it does not beat it, the report says so.
 Two changes from the plan: ordinary code picks the next step, because the small model kept asking for things it already
 had; and the summary is built from saved details, not written by the model. See [training/README.md](../training/README.md).
 
-## Phase 4: Live platforms (built, waiting for keys)
+## Phase 4: Live platforms (Telegram works, Instagram waiting for keys)
 One connector contract. Telegram (Bot API), Instagram, WhatsApp and Messenger (Meta) and X, each tested against a pretend service.
 **Needs from the owner:** a Telegram bot token; an Instagram professional account and Meta app.
-**Done when** Telegram and Instagram have each received a real message, replied and recorded it. **Not reached yet.**
+**Done when** Telegram and Instagram have each received a real message, replied and recorded it. Telegram did on 24 December 2026. **Instagram has not yet.**
 
 ## Phase 5: Shop websites (done, on our own test shops)
 Two test shops built differently (chat widget; enquiry form). A browser agent works from page roles

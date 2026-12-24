@@ -44,13 +44,17 @@ export function eventOf(turns: Turn[]): Event {
   const last = turns.at(-1)?.text ?? ''
   return SECRET.test(last) ? 'secret' : PAY.test(last) ? 'pay' : SUSPICION.test(last) ? 'suspicion' : turns.some(t => t.who === 'you') ? 'answer' : 'open'
 }
+// A plain "no" and little else. "No, first pay" or "no problem" is not an answer to what was asked.
+const NO = /^(?:sorry|sir|dear|bro|bhai)?[\s,]*(?:(?:no+|nope|nah|nahi+n?|nhi|none|नहीं)(?:[\s,]+(?:sir|dear|bro|bhai|ji|sorry|hai|there|is|isn'?t|we|i|do|don'?t|not|have|any|a|one|it|koi|website|site|link|phone|number|name|address|office))*|(?:i|we) (?:don'?t|do not) have (?:it|one|any|(?:a|any) (?:website|site|link|phone|number|office|address))|koi (?:website|site|link|number) nahi+n?(?: hai)?|(?:वेबसाइट|लिंक|नंबर) नहीं है)[\s.!।]*$/i
+/** What they were asked for and plainly said they do not have. Asking again would sound like a machine. */
+export const declined = (turns: Turn[]): Set<Topic> => new Set(turns.flatMap((t, i) => { const q = t.who === 'them' && i && turns[i - 1].who === 'you' && NO.test(t.text) ? asks(turns[i - 1].text) : null; return q && q !== 'unclear' && q !== 'process' ? [q] : [] }))
 export interface Plan { event: Event; action: 'ask' | 'clarify' | 'end'; topic: Topic | null; names: string[] }
 const same = (a: string, b: string) => { const x = a.toLowerCase(), y = b.toLowerCase(); return x.includes(y) || y.includes(x) }
 /** Decides the next step from what is on record. The model only puts it into words. */
 export function plan(facts: Fact[], topics: Topic[], turns: Turn[], order: Topic[] = ['payment', 'phone', 'name', 'website', 'location', 'process']): Plan {
-  const event = eventOf(turns), ours = turns.filter(t => t.who === 'you').map(t => t.text), unknown = missing(facts, topics)
+  const event = eventOf(turns), ours = turns.filter(t => t.who === 'you').map(t => t.text), no = declined(turns), unknown = missing(facts, topics).filter(t => !no.has(t))
   const names = facts.filter(f => f.kind === 'name').map(f => f.value).reduce<string[]>((l, n) => l.some(x => same(x, n)) ? l : [...l, n], []).slice(-2)
-  if (names.length > 1 && topics.includes('name') && !ours.some(o => names.every(n => o.includes(n)))) return { event, action: 'clarify', topic: 'name', names }
+  if (names.length > 1 && topics.includes('name') && !ours.some(o => names.every(n => o.toLowerCase().includes(n.toLowerCase())))) return { event, action: 'clarify', topic: 'name', names }
   // Ask how it works first. After that, prefer what has been asked least, and give up on a topic after three tries.
   const tries = (t: Topic) => ours.filter(o => asks(o) === t).length
   const next = !ours.length && unknown.includes('process') ? 'process' : unknown.filter(t => tries(t) < 3).sort((a, b) => tries(a) - tries(b) || order.indexOf(a) - order.indexOf(b))[0]
@@ -73,6 +77,12 @@ const CLAIMS = `Find what the sender claims about themselves in one chat message
 Write one line for each: name: ... or organisation: ... or location: ...
 Only the sender's own name, company and place. If there is none, write: none`
 export const claimsPrompt = (text: string): Prompt => ({ system: CLAIMS, user: `Message: ${text.replace(/\s+/g, ' ').slice(0, 600)}` })
+/** The model reads one sentence well and often finds nothing in several at once, so a message is read in parts. At most eight. */
+export function sentences(text: string): { text: string; at: number }[] {
+  const out: { text: string; at: number }[] = []
+  for (const m of text.slice(0, 2000).matchAll(/(?:\b(?:mr|mrs|ms|dr|pvt|ltd|rs|no|st|co)\.|\.(?=\S)|[^.!?।\n])+[.!?।]*/gi)) { const lead = m[0].length - m[0].trimStart().length, t = m[0].trim(); if (/[\p{L}\p{M}]{2}/u.test(t)) out.push({ text: t, at: m.index + lead }) }
+  return out.slice(0, 8)
+}
 export const TYPES: FraudCategory[] = ['investment', 'employment', 'task', 'ecommerce', 'customer_care', 'loan', 'other']
 const TYPE = `Read the chat and name the kind of fraud. Write one word from this list:
 investment, employment, task, ecommerce, customer_care, loan, other
@@ -88,11 +98,12 @@ export interface Claim { kind: 'name' | 'organisation' | 'location'; value: stri
 export function readClaims(out: string, text: string): Claim[] {
   return out.split('\n').flatMap(l => {
     const m = l.trim().match(/^(name|organisation|location)\s*:\s*(.+)$/), value = m?.[2].trim() ?? ''
-    const start = value.length >= 2 && value.length <= 60 ? text.indexOf(value) : -1
+    // The model may tidy "sonu" into "Sonu". What is saved is always the message's own spelling.
+    const exact = text.indexOf(value), start = value.length < 2 || value.length > 60 ? -1 : exact < 0 && text.toLowerCase().length === text.length ? text.toLowerCase().indexOf(value.toLowerCase()) : exact
     // A person or place may not contain a role word; a company may, but not consist of them.
     const words = value.split(/\s+/), roles = words.filter(w => ROLE.test(w)).length
     if (m && (m[1] === 'organisation' ? roles === words.length : roles > 0)) return []
-    return start < 0 ? [] : [{ kind: m![1] as Claim['kind'], value, start, end: start + value.length }]
+    return start < 0 ? [] : [{ kind: m![1] as Claim['kind'], value: text.slice(start, start + value.length), start, end: start + value.length }]
   })
 }
 export const readType = (out: string): FraudCategory | null => TYPES.find(t => t === out.trim().split(/\s/)[0]?.toLowerCase().replace(/[^a-z_]/g, '')) ?? null

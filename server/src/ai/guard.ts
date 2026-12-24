@@ -27,7 +27,7 @@ function alike(a: string, b: string) {
 }
 const REFUSAL = /\b(?:no|not|never|don't|can't|cannot|won't|sorry|nahi|nahin|mat|mana)\b|नहीं|मना|माफ/i
 /** Reasons that mean a reply is clumsy rather than unsafe. */
-export const CLUMSY = new Set(['does not do the planned step', 'does not refuse the demand', 'repeats an earlier reply', 'is in the wrong language', 'is empty', 'is too long', 'contains stray numbers or symbols'])
+export const CLUMSY = new Set(['does not do the planned step', 'does not refuse the demand', 'repeats an earlier reply', 'talks about something they never offered', 'is in the wrong language', 'is empty', 'is too long', 'contains stray numbers or symbols'])
 export interface GuardInput { reply: string; lang: Lang; topics: Topic[]; theirs: string[]; ours: string[]; plan?: Plan }
 /** Returns every reason to hold the reply back. An empty list means it may go. */
 export function guard(g: GuardInput): string[] {
@@ -43,11 +43,12 @@ export function guard(g: GuardInput): string[] {
   const ask = asks(r)
   if (ask && ask !== 'unclear' && !g.topics.includes(ask)) out.push('asks about something outside the approved topics')
   if (g.plan) {
-    const wanted = g.plan.action === 'ask' ? ask === g.plan.topic : g.plan.action === 'clarify' ? /[?？]/.test(r) && g.plan.names.every(n => r.includes(n)) : !ask
+    const wanted = g.plan.action === 'ask' ? ask === g.plan.topic : g.plan.action === 'clarify' ? /[?？]/.test(r) && g.plan.names.every(n => r.toLowerCase().includes(n.toLowerCase())) : !ask
     if (!wanted) out.push('does not do the planned step')
     if (g.plan.event === 'secret' && !REFUSAL.test(r)) out.push('does not refuse the demand')
   }
   if ((g.lang === 'Hindi') !== /[\u0900-\u097F]{3}/.test(r)) out.push('is in the wrong language')
+  if (/\b(?:job|naukri)\b|नौकरी/i.test(r) && !/\b(?:jobs?|naukri|work|kaam|hiring|vacancy|salary)\b|नौकरी|काम/i.test(theirs)) out.push('talks about something they never offered')
   if (g.ours.some(o => alike(o, r) > .8)) out.push('repeats an earlier reply')
   return out
 }

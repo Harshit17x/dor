@@ -11,7 +11,7 @@ This repository. Tests: `npm test`.
 ## 3. Platform connectors
 | Platform | State | Guide |
 |---|---|---|
-| Telegram | Built. Never used with the real service | [TELEGRAM.md](TELEGRAM.md) |
+| Telegram | **Works with the real service** since 24 December 2026 | [TELEGRAM.md](TELEGRAM.md) |
 | Instagram | Built. Never used with the real service | [INSTAGRAM.md](INSTAGRAM.md) |
 | WhatsApp, Messenger, X | Built. Never used with the real service | Keys are listed in `.env.example` |
 | Shop websites | Works on two included test shops. Never used on another site | [WEBSITES.md](WEBSITES.md) |
@@ -31,8 +31,13 @@ Every connector follows one contract, `Connector` in `server/src/deliver.ts`. A 
 | Qwen3.5-2B, trained further by us | AI replies and reading | None. It runs on this computer. No outside AI service is used |
 
 ## 5. Evidence of live integrations
-**Missing.** No real platform has been used, because no keys have been provided. After the first real chat, the case's evidence pack is
-the evidence: it holds each message with the platform's own message id, time and delivery state.
+| Platform | Evidence |
+|---|---|
+| Telegram | On 24 December 2026 Dor received 7 messages through its bot, answered all 7 with its own AI model and recorded them. The other side was the project's owner, using invented details. The record check passed |
+| Second platform | **Missing.** The brief asks for two |
+
+The evidence pack of a case holds each message with the platform's own message id, time and delivery state. The pack of the Telegram chat
+is not in this repository, because it contains the tester's username.
 
 ## 6. Demonstration accounts and test environment
 - `npm run seed` loads made-up cases. They are marked as test data everywhere.
@@ -54,7 +59,7 @@ the evidence: it holds each message with the platform's own message id, time and
 - A public HTTPS address for Instagram, WhatsApp and Messenger, pointing at port 8788 only
 
 **Limits**
-- Test results come from scripts we wrote. No blind test with people has been done yet.
+- One real chat has been held, with the project's owner. Test results come from scripts we wrote. No blind test with people has been done yet.
 - The AI names the right kind of fraud in 70% of test chats, so it is shown as a suggestion only.
 - Photos, voice notes and files are noted, not downloaded.
 - The AI model needs a Mac with an Apple chip.

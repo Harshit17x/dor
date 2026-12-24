@@ -6,7 +6,7 @@ import { deliver, platformBlock, type Connectors } from '../deliver.ts'
 import * as store from '../store.ts'
 import { CLUMSY, guard } from './guard.ts'
 import type { Brain } from './local.ts'
-import { allowed, claimsPrompt, language, missing, plan, readClaims, readReply, readType, replyPrompt, step, typePrompt, type Fact, type Turn } from './prompt.ts'
+import { allowed, claimsPrompt, declined, language, missing, plan, readClaims, readReply, readType, replyPrompt, sentences, step, typePrompt, type Claim, type Fact, type Turn } from './prompt.ts'
 import { standard } from './standard.ts'
 import { makeSuspect } from './suspect.ts'
 
@@ -27,11 +27,14 @@ export function mayReply(db: DB, id: number, live: Connectors = new Map(), now =
 export function createAgents(db: DB, brain: Brain, changed: () => void, live: Connectors = new Map()) {
   const busy = new Set<number>(), again = new Set<number>(), practising = new Set<number>()
 
+  /** If the model stops while answering, it is started again and asked once more. Nothing has been sent at that point. */
+  const ask = (...a: Parameters<Brain['ask']>) => brain.ask(...a).catch(async () => { await new Promise(r => setTimeout(r, 300)); return brain.ask(...a) })
   async function read(id: number, messageId: number, text: string) {
-    const claims = readClaims(await brain.ask(claimsPrompt(text)), text)
+    const claims: Claim[] = []
+    for (const p of store.fromPage(text) ? [{ text, at: 0 }] : sentences(text)) for (const c of readClaims(await ask(claimsPrompt(p.text)), p.text)) claims.push({ ...c, start: c.start + p.at, end: c.end + p.at })
     store.addClaims(db, id, messageId, claims)
     store.logAgent(db, id, 'reading', messageId, { claims: claims.length })
-    const type = readType(await brain.ask(typePrompt(turnsOf(db, id))))
+    const type = readType(await ask(typePrompt(turnsOf(db, id))))
     if (type) store.logAgent(db, id, 'fraud type', messageId, { type })
     const d = store.getDetail(db, id)
     store.logAgent(db, id, 'matching', messageId, { matches: d.matches.filter(m => m.status !== 'rejected').length })
@@ -44,20 +47,24 @@ export function createAgents(db: DB, brain: Brain, changed: () => void, live: Co
     const facts: Fact[] = d.findings.filter(f => f.verification !== 'rejected').map(f => ({ kind: f.kind, value: f.correctedValue ?? f.value }))
     if (d.conversation.account.platform === 'web') facts.push({ kind: 'url', value: d.conversation.account.handle }) // Asking a website for its website would be odd.
     const theirs = d.messages.filter(m => m.author === 'suspect').map(m => m.text), ours = turns.filter(t => t.who === 'you').map(t => t.text)
-    const next = plan(facts, topics, turns), known = store.getCase(db, d.conversation.caseId).case.category
+    let next = plan(facts, topics, turns); const known = store.getCase(db, d.conversation.caseId).case.category
     const category = known === 'other' ? d.ai.type ?? known : known // No type on the case: use what the AI read.
     const prompt = replyPrompt({ plan: next, category, turns, lang }), held: { text: string; why: string[] }[] = []
-    const check = (text: string) => guard({ reply: text, lang, topics, theirs, ours, plan: next })
+    const check = (text: string, p = next) => guard({ reply: text, lang, topics, theirs, ours, plan: p })
     let text: string | null = null, standardWording = false
     // A website says nothing until it is written to, so there is no message for the model to answer yet.
     if (!turns.length) { const t = 'Hello, I saw your products. How does ordering work?'; if (!check(t).length) { text = t; standardWording = true } }
     for (let i = 0; i < TRIES && text === null; i++) {
       // The first try is the model's best answer; later tries vary it.
-      const t = readReply(await brain.ask(prompt, i ? .5 + i * .15 : 0)), why = check(t)
+      const t = readReply(await ask(prompt, i ? .5 + i * .15 : 0)), why = check(t)
       if (why.length) held.push({ text: t, why }); else text = t
     }
     // Clumsy tries fall back to a fixed sentence. If any try was unsafe, an investigator should look instead.
-    if (text === null && held.every(h => h.why.every(w => CLUMSY.has(w)))) { text = standard(next, lang).find(t => !check(t).length) ?? null; standardWording = true }
+    if (text === null && held.every(h => h.why.every(w => CLUMSY.has(w)))) {
+      // The same step in fixed words, or else the next open question, or else a polite end. A chat must not fall silent over wording.
+      const no = declined(turns), others = missing(facts, topics).filter(t => t !== next.topic && !no.has(t)).map(t => ({ ...next, action: 'ask' as const, topic: t }))
+      for (const p of [next, ...others, { ...next, action: 'end' as const, topic: null }]) { text = standard(p, lang).find(t => !check(t, p).length) ?? null; if (text !== null) { next = p; standardWording = true; break } }
+    }
     if (text !== null) {
       // The investigator may have paused, taken over or received a new message while the model was writing.
       const now = store.getDetail(db, id), late = mayReply(db, id, live)
@@ -118,7 +125,7 @@ const TYPE_NAME: Record<FraudCategory, string> = { investment: 'an investment sc
 /** Built from saved findings only, never written by the model, so it cannot say anything that is not on record. */
 export function summary(db: DB, id: number): string {
   const d = store.getDetail(db, id), live = d.findings.filter(f => f.verification !== 'rejected')
-  const list = (...kinds: string[]) => [...new Set(live.filter(f => kinds.includes(f.kind)).map(f => f.correctedValue ?? f.value))].join(', ')
+  const list = (...kinds: string[]) => [...new Map(live.filter(f => kinds.includes(f.kind)).map(f => f.correctedValue ?? f.value).reverse().map(v => [v.toLowerCase(), v])).values()].reverse().join(', ')
   const type = store.modelType(db, id), names = list('name'), org = list('organisation'), pay = list('upi', 'bank', 'wallet'), reach = list('phone', 'email', 'handle', 'url'), place = list('location')
   const s = [
     type && type !== 'other' ? `This looks like ${TYPE_NAME[type]}.` : '',

@@ -25,6 +25,10 @@ export function normalizeUrl(v: string): string | null {
 
 const NAME = "[A-Z][a-z]+(?: [A-Z][a-z]+){0,2}"
 const PLACE = "[A-Z][a-z]+(?: [A-Z][a-z]+)?"
+// People often type a place in small letters, or as one word. Only well-known places are taken from a bare word.
+const TWO = '(?:new|north|south|east|west|navi|greater|uttar|madhya|himachal|andhra|tamil|sri|saudi|hong|united|abu)'
+const NOT_PLACE = '(?!(?:an?|the|my|our|your|his|her|this|that|it|some|one|same|small|big|rented|village|hostel|hotel|home|house|flat|pg|peace|fear)\\b)'
+const KNOWN = '(?:usa|u\\.s\\.a?\\.?|america|uk|england|london|canada|australia|uae|dubai|qatar|kuwait|saudi arabia|singapore|malaysia|thailand|cambodia|myanmar|laos|china|hong kong|nepal|bangladesh|pakistan|sri lanka|nigeria|germany|france|india|new york|delhi|new delhi|mumbai|navi mumbai|kolkata|chennai|bengaluru|bangalore|hyderabad|pune|jaipur|surat|ahmedabad|lucknow|noida|gurgaon|gurugram|patna|indore|bhopal|nagpur|jamtara|ranchi|chandigarh|kanpur|goa)'
 
 // Order is priority: once text is claimed by a rule, later rules cannot reuse it.
 const RULES: Rule[] = [
@@ -44,7 +48,12 @@ const RULES: Rule[] = [
   { kind: 'amount', basis: 'observed', re: /(?:₹|\brs\.?|\binr)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|lakh|lakhs|crore)\b)?/gi, normalize: v => v.replace(/[^\d.a-z]/gi, '').toLowerCase().replace(/^(rs\.?|inr)/, '') },
   { kind: 'name', basis: 'claim', re: new RegExp(`(?:[Mm]y name is|[Mm]era naam|[Tt]his is|[Cc]all me) (${NAME})`, 'g'), group: 1, normalize: words },
   { kind: 'organisation', basis: 'claim', re: /(?:from|with|work for|on behalf of) ((?:[A-Z][A-Za-z]+ ){1,3}(?:Ltd|Limited|Securities|Capital|Bank|Finance|Trading|Traders|Services|Support|Store|Group|Media))\b/g, group: 1, normalize: words },
+  { kind: 'name', basis: 'claim', re: new RegExp(`\\b(?:I am|I'm|i am|i'm) (${NAME}) from\\b`, 'g'), group: 1, normalize: words },
+  // "FastGain" and "QuickRupee" can only be brand names. One plain word after "from" could as well be a town.
+  { kind: 'organisation', basis: 'claim', re: new RegExp(`\\b(?:I am|I'm|i am|i'm|[Tt]his is) ${NAME} from ([A-Z][a-z]+[A-Z][A-Za-z]*)\\b`, 'g'), group: 1, normalize: words },
   { kind: 'location', basis: 'claim', re: new RegExp(`(?:[Oo]ffice (?:is )?in|based in|[Ii] am in|[Ii] live in|located in|[Dd]ispatch(?:ed)? from|[Ww]arehouse in) (${PLACE})`, 'g'), group: 1, normalize: words },
+  { kind: 'location', basis: 'claim', re: new RegExp(`\\b(?:i|we)(?:'m| am| are)? (?:liv\\w*|stay\\w*|settled|based) in (${NOT_PLACE}(?:${TWO} [a-z]+|[a-z]{3,}))\\b`, 'gi'), group: 1, normalize: words },
+  { kind: 'location', basis: 'claim', re: new RegExp(`^\\s*(?:(?:i am|i'm|we are) )?(?:(?:from|in) )?(${KNOWN})(?: (?:sir|bro|dear|ji|bhai))?[\\s.!]*$`, 'gi'), group: 1, normalize: words },
   { kind: 'location', basis: 'claim', re: new RegExp(`\\b(${PLACE}) (?:mein|me|se) (?:office|hoon|hu|hai|dispatch)`, 'g'), group: 1, normalize: words },
 ]
 
