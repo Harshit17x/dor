@@ -1,0 +1,1 @@
+{"base": "base-2b", "fine_tune_type": "lora", "num_layers": 8, "lora_parameters": {"rank": 16, "scale": 2.0, "dropout": 0.0}}

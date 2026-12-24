@@ -66,8 +66,23 @@ For a single production server on http://localhost:8787: `npm run build`, then `
 
 ## The AI model
 
-The model runs on this computer and is not stored in git. [training/README.md](training/README.md) says how to download and train it
-(about 40 minutes on an 8 GB M2). Without it, everything except AI replies still works.
+Our trained part is in `training/adapters/dor` (21 MB). It works on top of Qwen3.5-2B, a separate 1.7 GB download. You need a Mac
+with an Apple chip and [uv](https://docs.astral.sh/uv/). Run these once:
+
+```bash
+uv venv training/.venv --python 3.14
+```
+
+```bash
+uv pip install --python training/.venv/bin/python -r training/requirements.txt
+```
+
+```bash
+training/.venv/bin/hf download mlx-community/Qwen3.5-2B-4bit --revision 674aaa7240b91e8012fcad5d791b7dfe5ba90207 --local-dir training/models/base-2b
+```
+
+No training is needed. [training/README.md](training/README.md) shows how the model was trained and scored. Without the model,
+everything except AI replies still works.
 
 To see it: open a test chat that is running and press **Test scammer ke saath practice**.
 

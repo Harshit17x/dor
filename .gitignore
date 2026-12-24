@@ -8,7 +8,8 @@ data/
 .DS_Store
 .venv/
 training/models/
-training/adapters/
+training/adapters/*
+!training/adapters/dor/
 training/data/*.jsonl
 exports/
 .claude/

@@ -30,20 +30,30 @@ If four attempts in a row fail the check, nothing is sent and the chat waits for
 
 The build stops if a test question also appears in training, or if a training reply would be blocked by the guard.
 
-## Set up and train
+## Set up
 
-Run from the project folder. The download is 1.7 GB, and training takes about 40 minutes on an 8 GB M2.
+The trained weights are in `adapters/dor`. Run from the project folder. The download is 1.7 GB.
 
 ```bash
 uv venv training/.venv --python 3.14
 uv pip install --python training/.venv/bin/python -r training/requirements.txt
 training/.venv/bin/hf download mlx-community/Qwen3.5-2B-4bit --revision 674aaa7240b91e8012fcad5d791b7dfe5ba90207 --local-dir training/models/base-2b
+```
+
+| File | SHA-256 |
+|---|---|
+| `models/base-2b/model.safetensors` | `713fe7e5d3c3965f7106b0d0ee17615f7869c23c8d327996df8c1196fbcf07d5` |
+| `adapters/dor/adapters.safetensors` | `c2df6d30f67574b7404a9125dd99606bc43e676ef0d87a0307df3ce91b9238b6` |
+
+## Train it again (optional)
+
+This takes about 40 minutes on an 8 GB M2 and replaces the weights in `adapters/dor`.
+
+```bash
 npm run model:data
 npm run model:train
 npm run model:check
 ```
-
-`model.safetensors` should have SHA-256 `713fe7e5d3c3965f7106b0d0ee17615f7869c23c8d327996df8c1196fbcf07d5`.
 
 ## Results
 
