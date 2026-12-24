@@ -136,4 +136,4 @@ npm run typecheck
 
 ## Copyright
 
-Copyright © 2026 Harshit Bisht. All rights reserved. See [LICENSE](LICENSE) for details.
+Copyright © 2026 Harshit Bisht. All rights reserved. Hackathon organisers and judges may run and review it. See [LICENSE](LICENSE) for details.

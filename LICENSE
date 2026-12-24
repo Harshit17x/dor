@@ -4,3 +4,11 @@ This repository and its source code, documentation, screenshots, and sample
 assets are proprietary. No part of this project may be copied, modified,
 distributed, published, sublicensed, or used in any form without the prior
 written permission of the copyright holder.
+
+Exception for the hackathon: the organisers and judges of the hackathon this
+project is submitted to may download, copy, install, run, test and review it,
+free of charge, only to evaluate the submission. No further permission is
+needed for this.
+
+Third-party software and models, including the Qwen3.5-2B base model, remain
+under their own licences.
