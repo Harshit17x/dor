@@ -1,7 +1,8 @@
 import { Mark } from './Cast.tsx'
 import { Icon } from './icons.tsx'
+import { t } from './lang.tsx'
 // What the AI must never ask for or do. Each one flies at the shield and is turned away.
-const NO = [['OTP', 'a'], ['PIN', 'b'], ['पासवर्ड', 'c'], ['₹ पैसा', 'd']] as const
+const NO = [['OTP', 'a'], ['PIN', 'b'], [t('Password', 'पासवर्ड'), 'c'], [t('₹ Money', '₹ पैसा'), 'd']] as const
 const TICKS = Array.from({ length: 60 }, (_, i) => i * 6)
 /** The safety guard, drawn as a shield with a scanner around it. */
 export const Guard = () => (

@@ -1,7 +1,7 @@
 # Connect Telegram
 
 Dor uses Telegram's official Bot API. Status: **works with the real Telegram** since 24 December 2026. The first chat had 7 messages in and
-7 AI replies out. Attachments, edits and Telegram's sending limits have only been tested against a pretend Telegram.
+7 AI replies out. Attachments, edits and Telegram's sending limits have only been tested against a simulated Telegram.
 
 Use only people who agreed to take part. Dor asks you to confirm this before each live chat.
 

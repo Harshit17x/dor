@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { still } from './motion.ts'
+import { t } from './lang.tsx'
 type Theme = 'light' | 'dark'
 const root = document.documentElement, subs = new Set<() => void>()
 const put = (t: Theme) => { root.dataset.theme = t; flushSync(() => subs.forEach(f => f())) }
@@ -25,7 +26,7 @@ export function useTheme() {
 export function ThemeToggle() {
   const { theme, toggle } = useTheme(), next = theme === 'dark' ? 'light' : 'dark'
   return (
-    <button className="circle theme" onClick={toggle} aria-label={next === 'dark' ? 'Dark theme lagayein' : 'Light theme lagayein'} title={next === 'dark' ? 'Dark theme lagayein' : 'Light theme lagayein'}>
+    <button className="circle theme" onClick={toggle} aria-label={next === 'dark' ? t('Switch to the dark theme', 'Dark theme lagayein') : t('Switch to the light theme', 'Light theme lagayein')} title={next === 'dark' ? t('Switch to the dark theme', 'Dark theme lagayein') : t('Switch to the light theme', 'Light theme lagayein')}>
       <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" className={theme}>
         <mask id="bite"><rect width="24" height="24" fill="#fff" /><circle className="bite" cx="17" cy="8" r="6.500" fill="#000" /></mask>
         <circle className="body" cx="12" cy="12" r="5" fill="currentColor" mask="url(#bite)" />

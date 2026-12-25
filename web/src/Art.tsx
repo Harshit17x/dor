@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Mark } from './Cast.tsx'
 import { still } from './motion.ts'
+import { EN } from './lang.tsx'
 /** The dotted artwork on the main page. Every dot is worked out here: no picture files are used. */
 const LIME = '#B6F25C'
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number, now: number, at: { x: number; y: number } | null) => void
@@ -62,7 +63,8 @@ export function Eye() {
 }
 
 // The same made-up test details the app shows, as if Dor were writing them down.
-const LINES = ['naya_message("@quickrupee_agent")', '  mila.upi_id = "rk.trade@testupi"', '  mila.phone  = "+44 7700 900142"', '  sabut.save(message, samay)', 'if poocha in ["OTP", "PIN", "पासवर्ड"]:', '  roko()', '  # yahan AI kabhi nahi jaata', 'for account in accounts:', '  if account.upi_id == mila.upi_id:', '    suraag.jodo(account, mila)', '    # suraag hai, saboot nahi', 'mila.website = "fastgain.example"', '  jawab = ai.likho(chat, agla_kadam)', '  if guard.theek(jawab): bhejo(jawab)', '  else: roko(jawab)', 'log.likho("naam badla", 2)', 'case.faisla = "investigator karega"']
+const LINES = EN ? ['new_message("@quickrupee_agent")', '  found.upi_id = "rk.trade@testupi"', '  found.phone  = "+44 7700 900142"', '  evidence.save(message, time)', 'if asked in ["OTP", "PIN", "password"]:', '  stop()', '  # the AI never goes here', 'for account in accounts:', '  if account.upi_id == found.upi_id:', '    leads.link(account, found)', '    # a lead, not proof', 'found.website = "fastgain.example"', '  reply = ai.write(chat, next_step)', '  if guard.allows(reply): send(reply)', '  else: hold(reply)', 'log.write("name changed", 2)', 'case.decision = "investigator"']
+  : ['naya_message("@quickrupee_agent")', '  mila.upi_id = "rk.trade@testupi"', '  mila.phone  = "+44 7700 900142"', '  sabut.save(message, samay)', 'if poocha in ["OTP", "PIN", "पासवर्ड"]:', '  roko()', '  # yahan AI kabhi nahi jaata', 'for account in accounts:', '  if account.upi_id == mila.upi_id:', '    suraag.jodo(account, mila)', '    # suraag hai, saboot nahi', 'mila.website = "fastgain.example"', '  jawab = ai.likho(chat, agla_kadam)', '  if guard.theek(jawab): bhejo(jawab)', '  else: roko(jawab)', 'log.likho("naam badla", 2)', 'case.faisla = "investigator karega"']
 const WARN = ['......##......', '......##......', '.....#..#.....', '.....#..#.....', '....#.##.#....', '....#.##.#....', '...#..##..#...', '...#..##..#...', '..#...##...#..', '..#........#..', '.#....##....#.', '.#....##....#.', '##############']
 /** Quiet lines of code behind the app window. One line lights up at a time. */
 export function Code() {

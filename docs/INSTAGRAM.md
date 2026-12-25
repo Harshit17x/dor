@@ -1,6 +1,6 @@
 # Connect Instagram
 
-Dor uses Meta's official messaging service. It needs no Instagram password. Status: the code is tested against a pretend
+Dor uses Meta's official messaging service. It needs no Instagram password. Status: the code is tested against a simulated
 Instagram. It has **not** exchanged a message with the real one yet, and the app will say "Not connected" until it has.
 
 Use only accounts you own, or people who agreed to take part. Dor asks you to confirm this before each live chat.

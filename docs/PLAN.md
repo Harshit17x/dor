@@ -42,7 +42,7 @@ Two changes from the plan: ordinary code picks the next step, because the small 
 had; and the summary is built from saved details, not written by the model. See [training/README.md](../training/README.md).
 
 ## Phase 4: Live platforms (Telegram works, Instagram waiting for keys)
-One connector contract. Telegram (Bot API), Instagram, WhatsApp and Messenger (Meta) and X, each tested against a pretend service.
+One connector contract. Telegram (Bot API), Instagram, WhatsApp and Messenger (Meta) and X, each tested against a simulated service.
 **Needs from the owner:** a Telegram bot token; an Instagram professional account and Meta app.
 **Done when** Telegram and Instagram have each received a real message, replied and recorded it. Telegram did on 24 December 2026. **Instagram has not yet.**
 

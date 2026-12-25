@@ -4,8 +4,9 @@ import { Mark } from './Cast.tsx'
 import { PLATFORM } from './labels.ts'
 import { Logo } from './Logo.tsx'
 import { still } from './motion.ts'
+import { t } from './lang.tsx'
 
-const RING: [Platform, string][] = [['telegram', 'Har hafte 40% profit, sir'], ['instagram', 'Sale aaj raat tak, abhi pay karo'], ['whatsapp', 'Hotel rate karo, ₹50 per task'], ['x', 'IPO slot ke liye DM karo'], ['messenger', 'Loan approved, bas fee bhar do'], ['web', 'Sirf UPI, COD nahi milega']]
+const RING: [Platform, string][] = [['telegram', t('40% profit every week, sir', 'Har hafte 40% profit, sir')], ['instagram', t('Sale ends tonight, pay now', 'Sale aaj raat tak, abhi pay karo')], ['whatsapp', t('Rate hotels, ₹50 per task', 'Hotel rate karo, ₹50 per task')], ['x', t('DM me for an IPO slot', 'IPO slot ke liye DM karo')], ['messenger', t('Loan approved, just pay the fee', 'Loan approved, bas fee bhar do')], ['web', t('UPI only, no cash on delivery', 'Sirf UPI, COD nahi milega')]]
 
 /** The platforms circle the headline. Near ones pass in front and larger; now and then one of them rings with a scam message. */
 export function Orbit({ children }: { children: ReactNode }) {

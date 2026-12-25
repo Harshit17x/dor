@@ -31,7 +31,7 @@ finding stays tied to the exact message it came from.
 | 1. Core and evidence record | Done |
 | 2. Interface | Done |
 | 3. Own model and four agents | Done, on test chats. [Results and limits](training/README.md#results) |
-| 4. Live platforms | **Telegram works for real**, since 24 December 2026. Instagram, WhatsApp, Messenger and X are built and tested against pretend services only: they need keys. Steps: [Telegram](docs/TELEGRAM.md), [Instagram](docs/INSTAGRAM.md) |
+| 4. Live platforms | **Telegram works for real**, since 24 December 2026. Instagram, WhatsApp, Messenger and X are built and tested against simulated services only: they need keys. Steps: [Telegram](docs/TELEGRAM.md), [Instagram](docs/INSTAGRAM.md) |
 | 5. Shop websites | Done, on the two included test shops. [How it works](docs/WEBSITES.md) |
 | 6. Reports and export | Done: PDF, Excel, CSV and a full evidence pack. [Sample](sample/) |
 | 7. Security and submission | Done: encrypted keys, switches, optional sign-in with roles, and a Docker version tested on an Apple chip Mac |
